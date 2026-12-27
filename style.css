@@ -1,0 +1,123 @@
+/* A bench with a rack of cuvettes and a white sheet. Accents come from both ends of the spectrum: violet for doing, infrared red for attention. */
+:root { color-scheme:light dark;
+  --bench:light-dark(#dfe7ec,#17212b); --raised:light-dark(#f4f8fa,#212e3a); --ink:light-dark(#14232f,#e8eff4); --dim:light-dark(#4a5d6b,#a9bac7);
+  --edge:light-dark(#a9bac6,#465868); --violet:light-dark(#5a2d9c,#c3a5f5); --violet-ink:light-dark(#fff,#1d0f38); --violet-2:light-dark(#44207a,#d9c5fb); --red:light-dark(#a8230f,#ff9d85); --red-wash:light-dark(#fbe4de,#43201a); --glass:light-dark(#ffffff,#2d3c4a);
+  --din:Bahnschrift,"DIN Alternate","Barlow","Roboto Condensed","Segoe UI",sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:var(--bench); font:15px/1.45 var(--din) }
+[hidden] { display:none !important }
+h1, h2, h3, p, ul, ol { margin:0; padding:0 }
+h1 { font-size:1.15rem; font-weight:600 }
+h2 { font-size:1.1rem; font-weight:600 }
+h3 { font-size:1.25rem; font-weight:600 }
+p { max-width:72ch }
+a { color:var(--violet) }
+.dim { color:var(--dim) }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+button, .file, select, input[type=text], input[type=number] { font:inherit; color:var(--ink); background:var(--raised); border:1px solid var(--edge); border-radius:3px; min-height:38px; padding:.3rem .7rem }
+button, .file, select { cursor:pointer }
+button:hover:not(:disabled), select:hover { border-color:var(--violet) }
+button:disabled { opacity:.5; cursor:not-allowed }
+.act { background:var(--violet); border-color:var(--violet); color:var(--violet-ink); font-weight:600 }
+.act:hover:not(:disabled) { background:var(--violet-2) }
+:focus-visible, .file:focus-within { outline:3px solid var(--violet); outline-offset:2px }
+[aria-invalid=true] { border-color:var(--red) !important; box-shadow:0 0 0 1px var(--red) }
+.file { position:relative; display:inline-flex; align-items:center }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center }
+.check { display:flex; gap:.55rem; align-items:center; min-height:34px; cursor:pointer }
+input[type=checkbox] { width:1.1rem; height:1.1rem; accent-color:var(--violet); flex:none }
+
+#bar { display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center; padding:.6rem 1.1rem }
+#bar h1 { margin-right:.6rem }
+#status { flex:1 1 8rem; color:var(--dim); overflow-wrap:anywhere }
+.tools { display:flex; gap:.5rem; flex-wrap:wrap }
+.tools > * { background:transparent }
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem 1.1rem; background:var(--red-wash) }
+#update p { flex:1 1 18rem }
+
+/* start: the spectrum itself, on a logarithmic scale from 200 nm to 25 µm */
+#start { max-width:70rem; margin:0 auto; padding:clamp(1.5rem,7vh,5rem) 1.25rem 2rem; display:grid; gap:1rem }
+#start h2 { font-size:clamp(1.9rem,4.6vw,3.3rem); line-height:1.05; max-width:20ch }
+#start > p { font-size:1.08rem }
+#ruler { position:relative; margin:1.4rem 0 1rem; display:grid; grid-template-columns:52.3% 1fr }
+.band { grid-column:1/-1; height:clamp(70px,13vw,130px); border-radius:3px; border:1px solid var(--edge);
+  background:linear-gradient(90deg,#d9d2ea 0,#8d6bc9 10%,#5a1fb0 14.4%,#2b3fd6 17.5%,#0b86d1 20%,#13a05a 22%,#c9c71d 24%,#f0a018 25%,#e0431b 26.6%,#a8230f 28.2%,#b9503e 36%,#d99f92 52.3%,#e7c3ba 75%,#efdcd6 100%) }
+#ruler ol { grid-column:1/-1; position:relative; height:1.9rem; list-style:none; font-size:.9rem; color:var(--dim) }
+#ruler ol.cm { margin-top:-1.9rem }
+#ruler li { position:absolute; top:.55rem; translate:-50% 0; white-space:nowrap }
+#ruler li::before { content:""; position:absolute; left:50%; top:-.55rem; height:.5rem; border-left:1px solid var(--dim) }
+#ruler .nm li:first-child { translate:0 0 } #ruler .nm li:first-child::before { left:0 }
+#ruler .cm li:last-child { translate:-100% 0 } #ruler .cm li:last-child::before { left:100% }
+.zone { display:grid; gap:.5rem; justify-items:start; padding-top:1rem }
+
+/* work */
+#rack { list-style:none; display:flex; gap:.6rem; overflow-x:auto; padding:.35rem 1.1rem .8rem; border-bottom:7px solid var(--edge) }
+#rack li { flex:0 0 15.5rem; display:flex; gap:.6rem }
+.glass { flex:none; width:34px; min-height:0; height:auto; align-self:stretch; padding:0; border:2px solid var(--edge); border-top-color:transparent; border-radius:0 0 6px 6px; background:var(--glass); display:flex; align-items:flex-end; margin-bottom:-.8rem }
+.liquid { width:100%; height:76%; background:var(--dye); border-radius:0 0 3px 3px; transition:height .2s }
+.empty .liquid { height:0 }
+.empty .about { opacity:.65 }
+.about { flex:1; min-width:0; display:grid; gap:.3rem }
+.about input, .about select, .mini { min-height:30px; padding:.1rem .45rem }
+.name { width:100%; font-weight:600 }
+.units { display:flex; gap:.3rem }
+.units select { flex:1 1 0; min-width:0 }
+.acts { display:flex; gap:.3rem }
+.acts input { width:34px; height:30px; padding:2px; border:1px solid var(--edge); border-radius:3px; background:var(--raised); cursor:pointer }
+.mini { min-width:30px; font-size:.85rem; line-height:1 }
+.acts .mini:last-child { margin-left:auto }
+
+#stage { padding:1rem 1.1rem 2rem; display:grid; gap:.8rem; align-content:start; min-width:0 }
+.export { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center }
+#done { color:var(--violet) }
+#notes { list-style:none; display:grid; gap:.3rem }
+#notes li { background:var(--red-wash); border-left:4px solid var(--red); padding:.35rem .7rem; overflow-wrap:anywhere }
+#sheet { background:#fff; box-shadow:0 2px 14px rgb(20 35 47 / .22); cursor:crosshair; width:100% }
+#sheet svg { display:block; width:100%; height:auto }
+#sheet:empty { display:none }
+.caption, #peakBox { display:grid; gap:.4rem; justify-items:start; margin-top:.6rem }
+#caption { user-select:all; overflow-wrap:anywhere }
+.scroll { overflow-x:auto; max-width:100% }
+table { border-collapse:collapse }
+th, td { text-align:left; font-weight:400; padding:.15rem 1.6rem .15rem 0 }
+thead th { font-weight:600; border-bottom:1px solid var(--edge) }
+.n { text-align:right; font-variant-numeric:tabular-nums }
+
+#settings { padding:0 1.1rem 2rem; display:grid; gap:1.4rem; align-content:start; min-width:0 }
+fieldset { border:0; margin:0; padding:0; display:grid; gap:.55rem; min-width:0 }
+legend { font-size:1.1rem; font-weight:600; padding:0 0 .35rem }
+#settings label:not(.check) { display:grid; gap:.15rem; min-width:0; align-content:end }
+#settings label:not(.check) > span:first-child { color:var(--dim); font-size:.92rem }
+#settings input:not([type=checkbox]), #settings select { width:100%; min-width:0 }
+.slide span { display:flex; justify-content:space-between }
+.slide output { color:var(--ink) }
+input[type=range] { accent-color:var(--violet) }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:.55rem }
+.three { display:grid; grid-template-columns:1fr 1fr 1fr; gap:.55rem }
+.addPeak { display:grid; grid-template-columns:1fr 1fr; gap:.55rem; align-items:end }
+#addToBox { grid-column:1/-1; order:-1 }
+
+#hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:rgb(68 32 122 / .9); color:#fff; font-size:2rem; font-weight:600; pointer-events:none }
+dialog { border:0; border-radius:4px; padding:1.5rem; max-width:min(46rem,92vw); color:var(--ink); background:var(--raised) }
+dialog::backdrop { background:rgb(12 20 28 / .7) }
+dialog h3 { font-size:1.05rem; margin:1.1rem 0 .3rem }
+dialog ul { padding-left:1.2rem }
+dialog li { margin-bottom:.25rem; overflow-wrap:anywhere }
+dialog form { margin-top:1.2rem }
+
+@media (min-width:900px) {
+  body.working { height:100dvh; display:grid; grid-template-rows:auto auto minmax(0,1fr) }
+  body.working #bar { grid-row:1 } body.working #update { grid-row:2 } body.working #work { grid-row:3 }
+  #work { display:grid; grid-template-columns:minmax(0,1fr) 19rem; grid-template-rows:auto minmax(0,1fr) }
+  #rack { grid-column:1/-1 }
+  #stage, #settings { overflow:auto }
+  #settings { padding-top:1rem; background:var(--raised) }
+}
+@media (max-width:600px) {
+  #ruler { grid-template-columns:1fr 1fr; column-gap:.6rem }
+  #ruler .nm li:nth-child(2n), #ruler .cm li:nth-child(2), #ruler .cm li:nth-child(3) { display:none }
+}
+@media (prefers-reduced-motion:reduce) { .liquid { transition:none } }

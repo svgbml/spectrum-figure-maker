@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CSP -->
+<title>Spectrumfiguur</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <h1 data-t="app"></h1>
+  <label class="file act"><span data-t="choose"></span><input type="file" id="files" multiple accept=".csv,.tsv,.txt,.dpt,.asc,.dat,.xy,.prn,.jdx,.dx,.jcm,.spa,.spc,.sp,.0,.1,.2,.3,.4,.5,.6,.7,.8,.9"></label>
+  <button type="button" id="clear" data-t="clear"></button>
+  <p id="status" role="status"></p>
+  <div class="tools">
+    <select id="theme" data-label="theme"></select>
+    <button type="button" id="lang"></button>
+    <button type="button" id="help" data-t="help"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+
+<main id="start">
+  <h2 data-t="startTitle"></h2>
+  <p data-t="startText"></p>
+  <div id="ruler">
+    <div class="band"></div>
+    <ol class="nm" aria-hidden="true"><li style="left:0">200 nm</li><li style="left:14.4%">400</li><li style="left:25.9%">700</li><li style="left:35.3%">1100 nm</li></ol>
+    <ol class="cm" aria-hidden="true"><li style="left:52.3%">4000 cm⁻¹</li><li style="left:66.7%">2000</li><li style="left:81%">1000</li><li style="left:100%">400 cm⁻¹</li></ol>
+    <div class="zone uv"><h3 data-t="uvTitle"></h3><button type="button" id="example" data-t="uvExample"></button></div>
+    <div class="zone ir"><h3 data-t="irTitle"></h3><button type="button" id="example2" data-t="irExample"></button></div>
+  </div>
+  <p class="dim" data-t="formats"></p>
+  <p class="dim" data-t="privacy"></p>
+</main>
+
+<main id="work" hidden>
+  <ul id="rack" data-label="rack"></ul>
+  <section id="stage">
+    <div class="export">
+      <button type="button" id="png" class="act" data-t="savePng"></button>
+      <label><span class="sr" data-t="dpi"></span><select id="dpi"><option value="300">300 dpi</option><option value="600">600 dpi</option></select></label>
+      <button type="button" id="svg" data-t="saveSvg"></button>
+      <button type="button" id="copy" data-t="copyFigure"></button>
+      <span id="done" role="status"></span>
+    </div>
+    <ul id="notes" role="status"></ul>
+    <div id="sheet"></div>
+    <p class="dim" data-t="clickHint"></p>
+    <div class="caption">
+      <h2 data-t="captionTitle"></h2>
+      <p id="caption"></p>
+      <button type="button" id="copyCaption" data-t="copyCaption"></button>
+    </div>
+    <div id="peakBox">
+      <h2 data-t="tableTitle"></h2>
+      <div class="scroll"><table><thead><tr><th data-t="spectrum"></th><th class="n" id="headX"></th><th class="n" id="headY"></th><th></th></tr></thead><tbody id="peakRows"></tbody></table></div>
+      <button type="button" id="csv" data-t="saveCsv"></button>
+    </div>
+  </section>
+  <form id="settings" autocomplete="off">
+    <fieldset>
+      <legend data-t="peaksTitle"></legend>
+      <label class="check"><input type="checkbox" id="auto"><span data-t="auto"></span></label>
+      <label class="slide"><span><span data-t="least"></span> <output id="leastOut"></output></span><input type="range" id="least" min="0" max="100" step="1"></label>
+      <div class="two">
+        <label><span data-t="most"></span><input type="number" id="most" min="1" max="60"></label>
+        <label><span data-t="decimals"></span><select id="decimals"><option>0</option><option>1</option><option>2</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="vertical"><span data-t="vertical"></span></label>
+      <label id="whoBox"><span data-t="who"></span><select id="who"></select></label>
+      <div class="addPeak">
+        <label><span data-t="addAt"></span><input type="text" inputmode="decimal" id="addAt"></label>
+        <label id="addToBox"><span data-t="addTo"></span><select id="addTo"></select></label>
+        <button type="button" id="add" data-t="add"></button>
+      </div>
+      <button type="button" id="resetPeaks" data-t="resetPeaks"></button>
+    </fieldset>
+    <fieldset>
+      <legend data-t="processTitle"></legend>
+      <label><span data-t="base"></span><select id="base"></select></label>
+      <label id="baseAtBox"><span id="baseAtLabel"></span><input type="text" inputmode="decimal" id="baseAt"></label>
+      <label><span data-t="norm"></span><select id="norm"></select></label>
+      <label id="normAtBox"><span id="normAtLabel"></span><input type="text" inputmode="decimal" id="normAt"></label>
+      <label class="slide"><span><span data-t="stack"></span> <output id="stackOut"></output></span><input type="range" id="stack" min="0" max="150" step="5"></label>
+    </fieldset>
+    <fieldset>
+      <legend data-t="axesTitle"></legend>
+      <div class="two">
+        <label><span data-t="xUnit"></span><select id="xUnit"></select></label>
+        <label><span data-t="yUnit"></span><select id="yUnit"></select></label>
+        <label><span data-t="from"></span><input type="text" inputmode="decimal" id="from"></label>
+        <label><span data-t="to"></span><input type="text" inputmode="decimal" id="to"></label>
+        <label><span data-t="yMin"></span><input type="text" inputmode="decimal" id="yMin"></label>
+        <label><span data-t="yMax"></span><input type="text" inputmode="decimal" id="yMax"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="reverse"><span data-t="reverse"></span></label>
+      <label><span data-t="xLabel"></span><input type="text" id="xLabel"></label>
+      <label><span data-t="yLabel"></span><input type="text" id="yLabel"></label>
+    </fieldset>
+    <fieldset>
+      <legend data-t="lookTitle"></legend>
+      <label><span data-t="size"></span><select id="size"></select></label>
+      <div class="three">
+        <label><span data-t="width"></span><input type="number" id="w" min="40" max="400"></label>
+        <label><span data-t="height"></span><input type="number" id="h" min="30" max="400"></label>
+        <label><span data-t="font"></span><input type="number" id="font" min="5" max="32" step="0.5"></label>
+      </div>
+      <div class="two">
+        <label><span data-t="names"></span><select id="names"></select></label>
+        <label><span data-t="line"></span><input type="number" id="line" min="0.3" max="5" step="0.1"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="dash"><span data-t="dash"></span></label>
+      <label class="check"><input type="checkbox" id="grid"><span data-t="grid"></span></label>
+      <label class="check"><input type="checkbox" id="box"><span data-t="box"></span></label>
+    </fieldset>
+  </form>
+</main>
+
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="sourcesTitle"></h3><ul id="sources"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script src="tool.js"></script>
+<script src="kit-text.js"></script>
+<script src="kit.js"></script>
+<script src="read.js"></script>
+<script src="calc.js"></script>
+<script src="figure.js"></script>
+<script src="example.js"></script>
+<script src="text.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
