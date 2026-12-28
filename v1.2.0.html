@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/spectrum-figure-maker/program/; form-action 'none'; base-uri 'none'">
+<title>Spectrumfiguur</title>
+<link rel="icon" href="data:,">
+<style>
+/* A bench with a rack of cuvettes and a white sheet. Accents come from both ends of the spectrum: violet for doing, infrared red for attention. */
+:root { color-scheme:light dark;
+  --bench:light-dark(#dfe7ec,#17212b); --raised:light-dark(#f4f8fa,#212e3a); --ink:light-dark(#14232f,#e8eff4); --dim:light-dark(#4a5d6b,#a9bac7);
+  --edge:light-dark(#a9bac6,#465868); --violet:light-dark(#5a2d9c,#c3a5f5); --violet-ink:light-dark(#fff,#1d0f38); --violet-2:light-dark(#44207a,#d9c5fb); --red:light-dark(#a8230f,#ff9d85); --red-wash:light-dark(#fbe4de,#43201a); --glass:light-dark(#ffffff,#2d3c4a);
+  --din:Bahnschrift,"DIN Alternate","Barlow","Roboto Condensed","Segoe UI",sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:var(--bench); font:15px/1.45 var(--din) }
+[hidden] { display:none !important }
+h1, h2, h3, p, ul, ol { margin:0; padding:0 }
+h1 { font-size:1.15rem; font-weight:600 }
+h2 { font-size:1.1rem; font-weight:600 }
+h3 { font-size:1.25rem; font-weight:600 }
+p { max-width:72ch }
+a { color:var(--violet) }
+.dim { color:var(--dim) }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+button, .file, select, input[type=text], input[type=number] { font:inherit; color:var(--ink); background:var(--raised); border:1px solid var(--edge); border-radius:3px; min-height:38px; padding:.3rem .7rem }
+button, .file, select { cursor:pointer }
+button:hover:not(:disabled), select:hover { border-color:var(--violet) }
+button:disabled { opacity:.5; cursor:not-allowed }
+.act { background:var(--violet); border-color:var(--violet); color:var(--violet-ink); font-weight:600 }
+.act:hover:not(:disabled) { background:var(--violet-2) }
+:focus-visible, .file:focus-within { outline:3px solid var(--violet); outline-offset:2px }
+[aria-invalid=true] { border-color:var(--red) !important; box-shadow:0 0 0 1px var(--red) }
+.file { position:relative; display:inline-flex; align-items:center }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center }
+.check { display:flex; gap:.55rem; align-items:center; min-height:34px; cursor:pointer }
+input[type=checkbox] { width:1.1rem; height:1.1rem; accent-color:var(--violet); flex:none }
+
+#bar { display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center; padding:.6rem 1.1rem }
+#bar h1 { margin-right:.6rem }
+#status { flex:1 1 8rem; color:var(--dim); overflow-wrap:anywhere }
+.tools { display:flex; gap:.5rem; flex-wrap:wrap }
+.tools > * { background:transparent }
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem 1.1rem; background:var(--red-wash) }
+#update p { flex:1 1 18rem }
+
+/* start: the spectrum itself, on a logarithmic scale from 200 nm to 25 µm */
+#start { max-width:70rem; margin:0 auto; padding:clamp(1.5rem,7vh,5rem) 1.25rem 2rem; display:grid; gap:1rem }
+#start h2 { font-size:clamp(1.9rem,4.6vw,3.3rem); line-height:1.05; max-width:20ch }
+#start > p { font-size:1.08rem }
+#ruler { position:relative; margin:1.4rem 0 1rem; display:grid; grid-template-columns:52.3% 1fr }
+.band { grid-column:1/-1; height:clamp(70px,13vw,130px); border-radius:3px; border:1px solid var(--edge);
+  background:linear-gradient(90deg,#d9d2ea 0,#8d6bc9 10%,#5a1fb0 14.4%,#2b3fd6 17.5%,#0b86d1 20%,#13a05a 22%,#c9c71d 24%,#f0a018 25%,#e0431b 26.6%,#a8230f 28.2%,#b9503e 36%,#d99f92 52.3%,#e7c3ba 75%,#efdcd6 100%) }
+#ruler ol { grid-column:1/-1; position:relative; height:1.9rem; list-style:none; font-size:.9rem; color:var(--dim) }
+#ruler ol.cm { margin-top:-1.9rem }
+#ruler li { position:absolute; top:.55rem; translate:-50% 0; white-space:nowrap }
+#ruler li::before { content:""; position:absolute; left:50%; top:-.55rem; height:.5rem; border-left:1px solid var(--dim) }
+#ruler .nm li:first-child { translate:0 0 } #ruler .nm li:first-child::before { left:0 }
+#ruler .cm li:last-child { translate:-100% 0 } #ruler .cm li:last-child::before { left:100% }
+.zone { display:grid; gap:.5rem; justify-items:start; padding-top:1rem }
+
+/* work */
+#rack { list-style:none; display:flex; gap:.6rem; overflow-x:auto; padding:.35rem 1.1rem .8rem; border-bottom:7px solid var(--edge) }
+#rack li { flex:0 0 15.5rem; display:flex; gap:.6rem }
+.glass { flex:none; width:34px; min-height:0; height:auto; align-self:stretch; padding:0; border:2px solid var(--edge); border-top-color:transparent; border-radius:0 0 6px 6px; background:var(--glass); display:flex; align-items:flex-end; margin-bottom:-.8rem }
+.liquid { width:100%; height:76%; background:var(--dye); border-radius:0 0 3px 3px; transition:height .2s }
+.empty .liquid { height:0 }
+.empty .about { opacity:.65 }
+.about { flex:1; min-width:0; display:grid; gap:.3rem }
+.about input, .about select, .mini { min-height:30px; padding:.1rem .45rem }
+.name { width:100%; font-weight:600 }
+.units { display:flex; gap:.3rem }
+.units select { flex:1 1 0; min-width:0 }
+.factor { display:flex; gap:.45rem; align-items:center; color:var(--dim); font-size:.92rem }
+.factor input { width:5rem }
+.acts { display:flex; gap:.3rem }
+.acts input { width:34px; height:30px; padding:2px; border:1px solid var(--edge); border-radius:3px; background:var(--raised); cursor:pointer }
+.mini { min-width:30px; font-size:.85rem; line-height:1 }
+.acts .mini:last-child { margin-left:auto }
+
+#stage { padding:1rem 1.1rem 2rem; display:grid; gap:.8rem; align-content:start; min-width:0 }
+.export { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center }
+#done { color:var(--violet) }
+#notes { list-style:none; display:grid; gap:.3rem }
+#notes li { background:var(--red-wash); border-left:4px solid var(--red); padding:.35rem .7rem; overflow-wrap:anywhere }
+#sheet { background:#fff; box-shadow:0 2px 14px rgb(20 35 47 / .22); cursor:crosshair; width:100% }
+#sheet svg { display:block; width:100%; height:auto }
+#sheet:empty { display:none }
+.caption, #peakBox { display:grid; gap:.4rem; justify-items:start; margin-top:.6rem }
+#caption { user-select:all; overflow-wrap:anywhere }
+.scroll { overflow-x:auto; max-width:100% }
+table { border-collapse:collapse }
+th, td { text-align:left; font-weight:400; padding:.15rem 1.6rem .15rem 0 }
+thead th { font-weight:600; border-bottom:1px solid var(--edge) }
+.n { text-align:right; font-variant-numeric:tabular-nums }
+
+#settings { padding:0 1.1rem 2rem; display:grid; gap:1.4rem; align-content:start; min-width:0 }
+fieldset { border:0; margin:0; padding:0; display:grid; gap:.55rem; min-width:0 }
+legend { font-size:1.1rem; font-weight:600; padding:0 0 .35rem }
+#settings label:not(.check) { display:grid; gap:.15rem; min-width:0; align-content:end }
+#settings label:not(.check) > span:first-child { color:var(--dim); font-size:.92rem }
+#settings input:not([type=checkbox]), #settings select { width:100%; min-width:0 }
+.slide span { display:flex; justify-content:space-between }
+.slide output { color:var(--ink) }
+input[type=range] { accent-color:var(--violet) }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:.55rem }
+.three { display:grid; grid-template-columns:1fr 1fr 1fr; gap:.55rem }
+.minus { display:grid; grid-template-columns:4.5rem minmax(0,1fr); gap:.55rem }
+.addPeak { display:grid; grid-template-columns:1fr 1fr; gap:.55rem; align-items:end }
+#addToBox { grid-column:1/-1; order:-1 }
+
+#hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:rgb(68 32 122 / .9); color:#fff; font-size:2rem; font-weight:600; pointer-events:none }
+dialog { border:0; border-radius:4px; padding:1.5rem; max-width:min(46rem,92vw); color:var(--ink); background:var(--raised) }
+dialog::backdrop { background:rgb(12 20 28 / .7) }
+dialog h3 { font-size:1.05rem; margin:1.1rem 0 .3rem }
+dialog ul { padding-left:1.2rem }
+dialog li { margin-bottom:.25rem; overflow-wrap:anywhere }
+dialog form { margin-top:1.2rem }
+
+@media (min-width:900px) {
+  body.working { height:100dvh; display:grid; grid-template-rows:auto auto minmax(0,1fr) }
+  body.working #bar { grid-row:1 } body.working #update { grid-row:2 } body.working #work { grid-row:3 }
+  #work { display:grid; grid-template-columns:minmax(0,1fr) 19rem; grid-template-rows:auto minmax(0,1fr) }
+  #rack { grid-column:1/-1 }
+  #stage, #settings { overflow:auto }
+  #settings { padding-top:1rem; background:var(--raised) }
+}
+@media (max-width:600px) {
+  #ruler { grid-template-columns:1fr 1fr; column-gap:.6rem }
+  #ruler .nm li:nth-child(2n), #ruler .cm li:nth-child(2), #ruler .cm li:nth-child(3) { display:none }
+}
+@media (prefers-reduced-motion:reduce) { .liquid { transition:none } }
+</style>
+</head>
+<body>
+<header id="bar">
+  <h1 data-t="app"></h1>
+  <label class="file act"><span data-t="choose"></span><input type="file" id="files" multiple accept=".csv,.tsv,.txt,.dpt,.asc,.dat,.xy,.prn,.jdx,.dx,.jcm,.spa,.spc,.sp,.0,.1,.2,.3,.4,.5,.6,.7,.8,.9"></label>
+  <button type="button" id="clear" data-t="clear"></button>
+  <p id="status" role="status"></p>
+  <div class="tools">
+    <select id="theme" data-label="theme"></select>
+    <button type="button" id="lang"></button>
+    <button type="button" id="help" data-t="help"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+
+<main id="start">
+  <h2 data-t="startTitle"></h2>
+  <p data-t="startText"></p>
+  <div id="ruler">
+    <div class="band"></div>
+    <ol class="nm" aria-hidden="true"><li style="left:0">200 nm</li><li style="left:14.4%">400</li><li style="left:25.9%">700</li><li style="left:35.3%">1100 nm</li></ol>
+    <ol class="cm" aria-hidden="true"><li style="left:52.3%">4000 cm⁻¹</li><li style="left:66.7%">2000</li><li style="left:81%">1000</li><li style="left:100%">400 cm⁻¹</li></ol>
+    <div class="zone uv"><h3 data-t="uvTitle"></h3><button type="button" id="example" data-t="uvExample"></button></div>
+    <div class="zone ir"><h3 data-t="irTitle"></h3><button type="button" id="example2" data-t="irExample"></button></div>
+  </div>
+  <p class="dim" data-t="formats"></p>
+  <p class="dim" data-t="privacy"></p>
+</main>
+
+<main id="work" hidden>
+  <ul id="rack" data-label="rack"></ul>
+  <section id="stage">
+    <div class="export">
+      <button type="button" id="png" class="act" data-t="savePng"></button>
+      <label><span class="sr" data-t="dpi"></span><select id="dpi"><option value="300">300 dpi</option><option value="600">600 dpi</option></select></label>
+      <button type="button" id="svg" data-t="saveSvg"></button>
+      <button type="button" id="copy" data-t="copyFigure"></button>
+      <button type="button" id="data" data-t="saveData"></button>
+      <span id="done" role="status"></span>
+    </div>
+    <ul id="notes" role="status"></ul>
+    <div id="sheet"></div>
+    <p class="dim" id="clickHint"></p>
+    <div class="caption">
+      <h2 data-t="captionTitle"></h2>
+      <p id="caption"></p>
+      <button type="button" id="copyCaption" data-t="copyCaption"></button>
+    </div>
+    <div id="peakBox">
+      <h2 data-t="tableTitle"></h2>
+      <div class="scroll"><table><thead><tr><th data-t="spectrum"></th><th class="n" id="headX"></th><th class="n" id="headY"></th><th></th></tr></thead><tbody id="peakRows"></tbody></table></div>
+      <button type="button" id="csv" data-t="saveCsv"></button>
+    </div>
+  </section>
+  <form id="settings" autocomplete="off">
+    <fieldset>
+      <legend data-t="peaksTitle"></legend>
+      <label class="check"><input type="checkbox" id="auto"><span data-t="auto"></span></label>
+      <label class="slide"><span><span data-t="least"></span> <output id="leastOut"></output></span><input type="range" id="least" min="0" max="100" step="1"></label>
+      <div class="two">
+        <label><span data-t="most"></span><input type="number" id="most" min="1" max="60"></label>
+        <label><span data-t="decimals"></span><select id="decimals"><option>0</option><option>1</option><option>2</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="vertical"><span data-t="vertical"></span></label>
+      <label id="whoBox"><span data-t="who"></span><select id="who"></select></label>
+      <div class="addPeak">
+        <label><span data-t="addAt"></span><input type="text" inputmode="decimal" id="addAt"></label>
+        <label id="addToBox"><span data-t="addTo"></span><select id="addTo"></select></label>
+        <button type="button" id="add" data-t="add"></button>
+      </div>
+      <button type="button" id="resetPeaks" data-t="resetPeaks"></button>
+    </fieldset>
+    <fieldset>
+      <legend data-t="processTitle"></legend>
+      <label><span data-t="base"></span><select id="base"></select></label>
+      <label id="baseAtBox"><span id="baseAtLabel"></span><input type="text" inputmode="decimal" id="baseAt"></label>
+      <label id="basePointsBox"><span id="basePointsLabel"></span><input type="text" id="basePoints" placeholder="350; 620"></label>
+      <label class="check" id="baseShowBox"><input type="checkbox" id="baseShow"><span data-t="baseShow"></span></label>
+      <label><span data-t="norm"></span><select id="norm"></select></label>
+      <label id="normAtBox"><span id="normAtLabel"></span><input type="text" inputmode="decimal" id="normAt"></label>
+      <label class="slide"><span><span data-t="stack"></span> <output id="stackOut"></output></span><input type="range" id="stack" min="0" max="150" step="5"></label>
+    </fieldset>
+    <fieldset id="diffSet">
+      <legend data-t="diffTitle"></legend>
+      <label><span data-t="diffA"></span><select id="diffA"></select></label>
+      <div class="minus">
+        <label><span data-t="diffK"></span><input type="text" inputmode="decimal" id="diffK" value="1"></label>
+        <label><span data-t="diffB"></span><select id="diffB"></select></label>
+      </div>
+      <button type="button" id="diffAdd" data-t="diffAdd"></button>
+    </fieldset>
+    <fieldset>
+      <legend data-t="axesTitle"></legend>
+      <div class="two">
+        <label><span data-t="xUnit"></span><select id="xUnit"></select></label>
+        <label><span data-t="yUnit"></span><select id="yUnit"></select></label>
+        <label><span data-t="from"></span><input type="text" inputmode="decimal" id="from"></label>
+        <label><span data-t="to"></span><input type="text" inputmode="decimal" id="to"></label>
+        <label><span data-t="yMin"></span><input type="text" inputmode="decimal" id="yMin"></label>
+        <label><span data-t="yMax"></span><input type="text" inputmode="decimal" id="yMax"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="reverse"><span data-t="reverse"></span></label>
+      <label><span data-t="xLabel"></span><input type="text" id="xLabel"></label>
+      <label><span data-t="yLabel"></span><input type="text" id="yLabel"></label>
+    </fieldset>
+    <fieldset>
+      <legend data-t="lookTitle"></legend>
+      <label><span data-t="size"></span><select id="size"></select></label>
+      <div class="three">
+        <label><span data-t="width"></span><input type="number" id="w" min="40" max="400"></label>
+        <label><span data-t="height"></span><input type="number" id="h" min="30" max="400"></label>
+        <label><span data-t="font"></span><input type="number" id="font" min="5" max="32" step="0.5"></label>
+      </div>
+      <div class="two">
+        <label><span data-t="names"></span><select id="names"></select></label>
+        <label><span data-t="line"></span><input type="number" id="line" min="0.3" max="5" step="0.1"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="dash"><span data-t="dash"></span></label>
+      <label class="check"><input type="checkbox" id="grid"><span data-t="grid"></span></label>
+      <label class="check"><input type="checkbox" id="box"><span data-t="box"></span></label>
+    </fieldset>
+  </form>
+</main>
+
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="sourcesTitle"></h3><ul id="sources"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script>
+'use strict';
+// Everything that differs per tool and is needed in more than one place.
+const TOOL = {
+  id: 'spectrum-figure-maker',          // name of the repository; also the prefix for everything stored in the browser
+  version: '1.2.0',      // the release gets the same number, with a v in front
+  file: 'Spectrum-Figure-Maker.html',      // the finished program in dist/
+  connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
+};
+if (typeof module !== 'undefined') module.exports = TOOL;
+</script>
+<script>
+'use strict';
+// Texts of the shared parts. The texts of the tool itself are in text.js; a text there with the same name wins.
+globalThis.KIT_TEXT = {
+  nl: {
+    other: 'English', help: 'Uitleg', close: 'Sluiten', clear: 'Leegmaken', release: 'Laat los om te openen', limitsTitle: 'Waar je op moet letten',
+    theme: 'Weergave', theme_system: 'Zoals het apparaat', theme_light: 'Licht', theme_dark: 'Donker',
+    networkTitle: 'Internet', networkSealed: 'Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert de browser elke verbinding, tot je op Leegmaken klikt.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}.', networkUpdates: 'Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is.', versionNow: 'Dit is versie {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Feedback geven op GitHub', feedbackText: 'Opent een bericht op GitHub met alleen de naam en versie van dit programma, je browser en de taal al ingevuld. Je leest het na en verstuurt het zelf. Daarvoor heb je een GitHub-account nodig, en iedereen kan het bericht lezen.',
+    feedbackWhat: '**Wat gaat er mis, of wat mis je?**', feedbackBefore: '**Wat deed je vlak daarvoor?**', feedbackPublic: '_Iedereen kan dit lezen. Zet er geen zaakgegevens, namen of eigen bestanden in._',
+    feedbackLang: 'Nederlands', feedbackFile: 'geopend als bestand', feedbackWeb: 'geopend op een website',
+    progressOpen: 'Naar mijn voortgang', progressText: 'zet deze totalen op één pagina met die van de andere oefentools. Ze blijven in je browser.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateInstall: 'Bijwerken', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Zoek nu', updateAuto: 'Elke dag automatisch naar updates zoeken', updatePage: 'Alle versies op GitHub',
+    updateBusy: 'Bezig met zoeken.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateSealed: 'Er is een bestand open, dus internet is geblokkeerd. Klik eerst op Leegmaken.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Uitleg, Alle versies op GitHub.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
+  },
+  en: {
+    other: 'Nederlands', help: 'Help', close: 'Close', clear: 'Clear', release: 'Release to open', limitsTitle: 'Keep in mind',
+    theme: 'Appearance', theme_system: 'Same as device', theme_light: 'Light', theme_dark: 'Dark',
+    networkTitle: 'Internet', networkSealed: 'Your files stay on your own computer. As soon as you open a file, the browser blocks every connection, until you click Clear.',
+    networkOther: 'The program gets data from: {hosts}.', networkUpdates: 'The downloaded program asks GitHub at most once a day whether there is a new version.', versionNow: 'This is version {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Give feedback on GitHub', feedbackText: 'Opens a message on GitHub with only the name and version of this program, your browser and the language filled in. You read it and send it yourself. You need a GitHub account for that, and everyone can read the message.',
+    feedbackWhat: '**What goes wrong, or what is missing?**', feedbackBefore: '**What did you do just before that?**', feedbackPublic: '_Everyone can read this. Do not include case data, names or your own files._',
+    feedbackLang: 'English', feedbackFile: 'opened as a file', feedbackWeb: 'opened on a website',
+    progressOpen: 'To my progress', progressText: 'puts these totals on one page with those of the other practice tools. They stay in your browser.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateInstall: 'Update', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Check now', updateAuto: 'Check for updates automatically every day', updatePage: 'All versions on GitHub',
+    updateBusy: 'Checking.', updateNone: 'You have the latest version.', updateFail: 'Checking failed. Check your internet connection or try again later.',
+    updateSealed: 'A file is open, so internet is blocked. Click Clear first.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through Help, All versions on GitHub.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
+  },
+};
+</script>
+<script>
+'use strict';
+// Shared by all tools made from the starter kit: files, tables, language, theme, storage and updates.
+// Keep changes for one tool in app.js, so that this file stays the same everywhere.
+
+// ---------- without a screen (also used by test.js) ----------
+const Kit = {
+  // Reads comma, semicolon or tab separated text, with quotes, into rows of cells.
+  parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const sep = [';', '\t', ','].map((s) => [first.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.length > 1 || row[0].trim()) rows.push(row); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+      else cell += c;
+    }
+    if (cell || row.length) endRow();
+    return rows;
+  },
+  // Dutch Excel expects a semicolon and a decimal comma. Text that Excel would run as a formula gets an apostrophe.
+  toCsv(rows, lang) {
+    const nl = lang === 'nl', sep = nl ? ';' : ',';
+    const cell = (v) => {
+      if (typeof v === 'number') return nl ? String(v).replace('.', ',') : String(v);
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && Kit.number(s) === null) s = `'${s}`;
+      return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  },
+  // '1.234,5', '1,234.5', '12,4' and '1e-3' become numbers; anything else becomes null.
+  // One separator is read as the decimal sign, so '1.234' is 1.234.
+  number(s) {
+    s = String(s).trim().replace(/[\s\u00a0\u202f]/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+    else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replaceAll(',', '');
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : null;
+  },
+  isNewer(a, b) { // is version a newer than version b?
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  },
+};
+globalThis.Kit = Kit;
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // ---------- storage ----------
+  // All tools on svgbml.github.io share one storage, so every key starts with the name of the tool.
+  const recall = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(`${TOOL.id}:${key}`)) ?? fallback; } catch { return fallback; } };
+  const remember = (key, value) => { try { localStorage.setItem(`${TOOL.id}:${key}`, JSON.stringify(value)); return true; } catch { return false; } };
+
+  // ---------- language and theme ----------
+  let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
+  const all = (key) => TEXT[lang][key] ?? KIT_TEXT[lang][key];
+  const t = (key, vars = {}) => all(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const num = (n, digits = 2) => (n === null ? '' : n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+  const themes = ['system', 'light', 'dark'];
+  let theme = recall('theme', 'system');
+  function setTheme() {
+    if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+  }
+  function renderText() {
+    document.documentElement.lang = lang;
+    document.title = t('app');
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+    $('lang').textContent = t('other');
+    $('lang').lang = lang === 'nl' ? 'en' : 'nl';
+    $('limits').replaceChildren(...all('limits').map((x) => el('li', {}, x)));
+    $('network').textContent = [TOOL.connect.length ? t('networkOther', { hosts: TOOL.connect.map((u) => new URL(u).host).join(', ') }) : t('networkSealed'), t('networkUpdates'), t('versionNow', { v: TOOL.version })].join(' ');
+    $('theme').replaceChildren(...themes.map((x) => el('option', { value: x }, t('theme_' + x))));
+    setTheme();
+    renderFeedback();
+    renderUpdate();
+    render(); // in app.js
+  }
+
+  // ---------- files ----------
+  function download(name, content, type = 'text/csv') {
+    const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // UTF-8, or the older Windows encoding that Excel and many instruments still write.
+  async function readText(file) {
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+  // Calls open(files) for the file button and for files dropped anywhere in the window.
+  function onFiles(open) {
+    let depth = 0;
+    const hint = (on) => { $('hint').hidden = !on; };
+    const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+    $('files').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+    addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; hint(true); });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+    addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; hint(false); const list = [...e.dataTransfer.files]; if (list.length) { seal(); await open(list); } });
+  }
+
+  // ---------- feedback ----------
+  // Fills in a new issue on GitHub. The person sees it there and sends it. Nothing from the person's files, answers or
+  // screen may go in here: only the name and version of the tool, the browser and the language.
+  function browserName(ua = navigator.userAgent) {
+    const [, name, v] = [['Edge', /Edg\w*\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+).*Safari/]]
+      .map(([n, re]) => [re.test(ua), n, ua.match(re)?.[1]]).find(([ok]) => ok) ?? [];
+    const on = [['Android', /Android/], ['iPhone/iPad', /iPhone|iPad/], ['Windows', /Windows/], ['macOS', /Macintosh/], ['Linux', /Linux|CrOS/]].find(([, re]) => re.test(ua))?.[0];
+    return [name ? `${name} ${v}` : '?', on].filter(Boolean).join(', ');
+  }
+  function feedbackUrl() {
+    const facts = [`${TOOL.id} ${TOOL.version}`, browserName(), t('feedbackLang'), t(location.protocol === 'file:' ? 'feedbackFile' : 'feedbackWeb')];
+    const body = `${t('feedbackWhat')}\n\n\n\n${t('feedbackBefore')}\n\n\n\n${t('feedbackPublic')}\n\n---\n${facts.join('\n')}\n`;
+    return `https://github.com/svgbml/${TOOL.id}/issues/new?body=${encodeURIComponent(body)}`;
+  }
+  const feedbackBox = el('div', { id: 'feedback' }); // the kit makes this itself, so index.html needs nothing for it
+  function renderFeedback() {
+    feedbackBox.replaceChildren(el('h3', {}, t('feedbackTitle')), el('p', {}, t('feedbackText')),
+      el('p', {}, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noreferrer' }, t('feedbackOpen'))));
+    if (!feedbackBox.isConnected) $('updates').before(feedbackBox);
+  }
+
+  // ---------- progress of practice tools ----------
+  // Puts a link after an element that opens the page with the results of all practice tools.
+  // parts: [[name nl, name en, right, total], ...] in whole numbers, counted since the results were last cleared.
+  // points: the numbers are points instead of questions. Call it each time the results are drawn; without results it hides.
+  // Leave out a total whose parts are in the list too, or answers count twice. The part after # is not sent to a server.
+  const bothNames = (key) => [TEXT.nl[key], TEXT.en[key]];
+  const progressBox = el('p', { id: 'progressLink' });
+  function showProgress(after, parts, points = false) {
+    const p = parts.filter((x) => x[3] > 0);
+    const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, t: TOOL.id, k: points ? 'p' : 'n', p }))));
+    const href = `https://svgbml.github.io/#voortgang=${code.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    progressBox.replaceChildren(el('a', { href, target: '_blank', rel: 'noreferrer' }, t('progressOpen')), ` ${t('progressText')}`);
+    progressBox.hidden = !p.length;
+    if (!progressBox.isConnected) after.after(progressBox);
+  }
+
+  // ---------- updates ----------
+  // The release workflow puts the newest program and latest.json on the branch "program".
+  // Only for the downloaded file: a page on the web is always the newest version.
+  const canUpdate = location.protocol === 'file:';
+  const source = `https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`;
+  const releases = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  let updateState = null, newest = null, later = false, sealed = false; // newest: { version, bytes }, downloaded and checked
+  const get = async (name) => {
+    const r = await fetch(source + name, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    return r;
+  };
+  function renderUpdate() {
+    const vars = { v: newest?.version, now: TOOL.version };
+    $('update').hidden = !newest || later;
+    $('updateText').textContent = newest ? t(updateState === 'updateSaved' || updateState === 'updateWriteFail' ? updateState : 'updateNew', vars) : '';
+    $('updates').hidden = !canUpdate;
+    $('updateAuto').checked = recall('auto', true);
+    $('updateCheck').disabled = sealed || updateState === 'updateBusy';
+    $('updatePage').href = releases;
+    $('updateState').textContent = sealed && !newest ? t('updateSealed') : updateState ? t(updateState, vars) : '';
+  }
+  async function checkUpdate() {
+    updateState = 'updateBusy';
+    renderUpdate();
+    try {
+      const { version, sha256 } = await (await get('latest.json')).json();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('version');
+      remember('newest', version);
+      if (Kit.isNewer(version, TOOL.version)) {
+        const bytes = await (await get(`v${version}.html`)).arrayBuffer();
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== sha256) throw new Error('incomplete download');
+        newest = { version, bytes };
+        later = false;
+        updateState = 'updateNew';
+      } else updateState = 'updateNone';
+    } catch { updateState = 'updateFail'; } // offline, no release yet, or an incomplete download
+    remember('checked', Date.now());
+    renderUpdate();
+  }
+  // Chrome and Edge can replace the program itself; other browsers save the new file as a download.
+  async function installUpdate() {
+    const { version, bytes } = newest;
+    if (!globalThis.showSaveFilePicker) {
+      download(TOOL.file, bytes, 'text/html');
+      updateState = 'updateSaved';
+      return renderUpdate();
+    }
+    try {
+      const own = decodeURIComponent(location.pathname.split('/').pop()) || TOOL.file;
+      const handle = await showSaveFilePicker({ id: 'program', startIn: 'downloads', suggestedName: own, types: [{ accept: { 'text/html': ['.html'] } }] });
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+      remember('installed', version);
+      location.reload(); // the same file, now with the new version in it
+    } catch (e) {
+      if (e.name === 'AbortError') return; // the person closed the window
+      updateState = 'updateWriteFail';
+      renderUpdate();
+    }
+  }
+  // After this the browser refuses every connection until the page is loaded again.
+  // onFiles calls it; call it yourself when private data comes in another way, such as typing or pasting.
+  function seal() {
+    if (sealed || TOOL.connect.length) return;
+    sealed = true;
+    document.head.append(el('meta', { httpEquiv: 'Content-Security-Policy', content: "connect-src 'none'" }));
+    renderUpdate();
+  }
+
+  // ---------- start ----------
+  // app.js calls this once, after it has defined render().
+  function start() {
+    $('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); renderText(); };
+    $('theme').onchange = () => { theme = $('theme').value; remember('theme', theme); setTheme(); };
+    $('help').onclick = () => $('about').showModal();
+    $('clear').onclick = () => location.reload(); // empties everything and allows the update check again
+    $('updateCheck').onclick = checkUpdate;
+    $('updateInstall').onclick = installUpdate;
+    $('updateLater').onclick = () => { later = true; renderUpdate(); };
+    $('updateAuto').onchange = () => remember('auto', $('updateAuto').checked);
+    renderText();
+    const installed = recall('installed'); // set just before the restart after an update
+    if (installed) {
+      remember('installed', null);
+      $('status').textContent = installed === TOOL.version ? t('updateDone', { v: installed }) : t('updateElsewhere', { v: installed });
+      if (installed !== TOOL.version) return;
+    }
+    const known = recall('newest') || TOOL.version;
+    if (canUpdate && recall('auto', true) && (Date.now() - recall('checked', 0) > 864e5 || Kit.isNewer(known, TOOL.version))) checkUpdate();
+  }
+  Object.assign(globalThis, { $, el, recall, remember, t, num, download, readText, onFiles, seal, start, showProgress, bothNames });
+  Object.defineProperty(globalThis, 'lang', { get: () => lang });
+}
+</script>
+<script>
+'use strict';
+// Reads spectra from instrument files. Every reader returns a list of
+//   { name, x, y, xUnit, yUnit, rawX, rawY, guessed, warn }
+// x always rises. xUnit: 'cm-1', 'nm', 'um', 'raman' or ''. yUnit: 'A', '%T', 'T', '%R', 'R', 'I' or ''. A missing value in y is null.
+const Read = (() => {
+  class ReadError extends Error {} // message: a key in text.js
+  const fail = (key) => { throw new ReadError(key); };
+  const MAX = 24; // more curves than this cannot be told apart in one figure
+
+  function xUnit(s) {
+    s = String(s ?? '').toLowerCase().replace(/[−–⁻]/g, '-').replace(/¹/g, '1');
+    if (/raman/.test(s)) return 'raman';
+    if (/cm\s*\^?\s*\{?\(?-\s*1|1\s*\/\s*cm|wave\s*number|golfgetal/.test(s)) return 'cm-1';
+    if (/nanomet|\bnm\b/.test(s)) return 'nm';
+    if (/micromet|micron|[µμ]m|\bum\b/.test(s)) return 'um';
+    return '';
+  }
+  function yUnit(s, max = 0) {
+    s = String(s ?? '').toLowerCase();
+    if (/\(micromol/.test(s)) return '';
+    if (/transm|%\s*t\b|^\s*t\s*$/.test(s)) return max > 2 || /%/.test(s) ? '%T' : 'T';
+    if (/log\s*\(?\s*1\s*\/\s*r/.test(s)) return '';
+    if (/reflec|%\s*r\b/.test(s)) return max > 2 || /%/.test(s) ? '%R' : 'R';
+    if (/absor|\babs\b|extin|optical density|\bod\b|^\s*a\s*$|\ba\.?u\.?\b.*abs/.test(s)) return 'A';
+    if (/intens|count|raman/.test(s)) return 'I';
+    return '';
+  }
+  // Without a unit in the file: UV-Vis runs from about 190 to 1100 nm, FTIR from about 400 to 4000 cm-1.
+  const guessX = (x) => { const a = x[0], b = x[x.length - 1]; return a >= 150 && b <= 1150 ? 'nm' : a >= 200 && b > 1150 && b <= 15000 ? 'cm-1' : ''; };
+
+  function finish(s) {
+    const pts = [];
+    for (let i = 0; i < s.x.length; i++) if (Number.isFinite(s.x[i])) pts.push([s.x[i], Number.isFinite(s.y[i]) ? s.y[i] : null]);
+    pts.sort((a, b) => a[0] - b[0]);
+    // The same x twice (some programs repeat the last point): keep the first.
+    const kept = pts.filter((p, i) => !i || p[0] !== pts[i - 1][0]);
+    if (kept.filter((p) => p[1] !== null).length < 3) return null;
+    const x = kept.map((p) => p[0]), y = kept.map((p) => p[1]);
+    const max = y.reduce((a, b) => (b === null ? a : Math.max(a, b)), -Infinity);
+    const out = { name: s.name, x, y, xUnit: s.xUnit ?? xUnit(s.rawX), yUnit: s.yUnit ?? yUnit(s.rawY, max), rawX: (s.rawX ?? '').trim(), rawY: (s.rawY ?? '').trim(), warn: s.warn ?? null, guessed: false };
+    if (!out.xUnit && !out.rawX) { out.xUnit = guessX(x); out.guessed = !!out.xUnit; }
+    return out;
+  }
+
+  // ---------- text: CSV, TXT, DPT, pasted cells ----------
+  const missing = /^(nan|n\/?a|[-*#]+|over(flow|range)?|sat(urated)?|[-+]?inf(inity)?)$/i;
+  const cellNumber = (s) => (/\s/.test(s) ? null : Kit.number(s));
+  function split(line, sep) {
+    if (sep === ' ') return line.trim().split(/\s+/).map((c) => c.replace(/^"|"$/g, ''));
+    const out = [];
+    let cell = '', quoted = false;
+    for (const c of line) {
+      if (c === '"') quoted = !quoted;
+      else if (c === sep && !quoted) { out.push(cell.trim()); cell = ''; } else cell += c;
+    }
+    out.push(cell.trim());
+    return out;
+  }
+  const isWord = (s) => /^\W*(wave\s*(length|number)s?|golf(lengte|getal)|abs(orban[ct]i?e)?|absorptie|trans(mittance|mission|missie)|reflec\w*|intensit\w*|nm|cm-1|%?\s*[tra]|\d+\s*mm abs\w*)\W*$/i.test(s);
+  const isData = (cells) => {
+    const filled = cells.filter(Boolean);
+    return filled.length >= 2 && filled.every((c) => cellNumber(c) !== null || missing.test(c)) && filled.some((c) => cellNumber(c) !== null);
+  };
+  function longestRun(rows) {
+    let best = [0, 0], from = -1;
+    for (let i = 0; i <= rows.length; i++) {
+      if (i < rows.length && isData(rows[i])) { if (from < 0) from = i; } else if (from >= 0) { if (i - from > best[1] - best[0]) best = [from, i]; from = -1; }
+    }
+    return best;
+  }
+  const monotone = (v) => v.length > 2 && (v.every((a, i) => !i || a > v[i - 1]) || v.every((a, i) => !i || a < v[i - 1]));
+
+  function text(name, content) {
+    const lines = content.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/);
+    let best = null;
+    for (const sep of ['\t', ';', ',', ' ']) {
+      const rows = lines.map((l) => split(l, sep)), [a, b] = longestRun(rows);
+      if (b > a && (!best || b - a > best.b - best.a)) best = { sep, rows, a, b };
+    }
+    if (!best) fail('errNoData');
+    const { sep, rows, a, b } = best;
+    let data = rows.slice(a, b);
+    // "200,0,123": a decimal comma and a comma between the columns cannot be told apart.
+    if (sep === ',' && !data.some((r) => r.some((c) => c.includes('.'))) && data.some((r) => r.some((c) => /^0\d/.test(c)))) fail('errComma');
+    let table = data.map((r) => r.map((c) => (c ? cellNumber(c) : null)));
+    // Two or more long rows instead of columns.
+    if (table[0].length > 20 && table.length < 20 && monotone(table[0].filter((v) => v !== null))) table = table[0].map((_, i) => table.map((r) => r[i] ?? null));
+    if (table.length < 3) fail('errNoData');
+    const width = table.reduce((m, r) => Math.max(m, r.length), 0), col = (i) => table.map((r) => r[i] ?? null);
+    const heads = rows.slice(0, a).filter((r) => r.some(Boolean));
+    const near = heads.slice(-2).filter((r) => r.filter(Boolean).length > 1 || width === 1);
+    const isX = (s) => /wave|golf|lambda|λ|raman|cm-1|\bnm\b/i.test(s ?? '');
+    const isUnit = (s) => !s || isX(s) || xUnit(s) || yUnit(s) || /^[[(].*[\])]$/.test(s);
+    const unitRow = near.length ? near[near.length - 1] : [];
+    const keyed = (r) => r !== unitRow && r[0] && !isUnit(r[0]) && !(isX(unitRow[0]) && isX(unitRow[2])); // such as "Date;1-2-2026"
+    const nameRow = near.find((r) => !keyed(r) && r.some((c, i) => i && !isUnit(c))) ?? (near.length > 1 && !keyed(near[0]) ? near[0] : unitRow);
+    const all = heads.map((r) => r.join(' ')).join('\n');
+    const same = (p, q) => { const n = p.filter((v, i) => v !== null && v === q[i]).length; return n > p.length * 0.8; };
+    const paired = width >= 4 && ((isX(unitRow[0]) && isX(unitRow[2])) || same(col(0), col(2)));
+    const named = unitRow.findIndex(isX), xCol = named > 0 && !paired ? named : 0;
+    const list = [];
+    const add = (cx, cy, title) => {
+      const label = isUnit(title) ? (title ?? '').replace(/\s*[[(][^\])]*[\])]/g, '').trim() : title; // "Sample 1 (%T)" is a name as well
+      const x = col(cx), y = col(cy);
+      if (!y.some((v) => v !== null)) return;
+      const rawX = unitRow[cx] && isX(unitRow[cx]) ? unitRow[cx] : '', ownY = unitRow[cy] ?? '';
+      const top = y.reduce((m, v) => (v === null ? m : Math.max(m, v)), -Infinity);
+      const s = finish({ name: label && (label !== title || !isUnit(label)) && !isWord(label) ? label : '', x, y, rawX: xUnit(rawX) ? rawX : '', rawY: yUnit(ownY) ? ownY : '', xUnit: xUnit(rawX) || xUnit(all), yUnit: yUnit(ownY, top) || yUnit(all, top) });
+      if (!s) return;
+      if (!s.xUnit) { s.xUnit = guessX(s.x); s.guessed = true; }
+      list.push(s);
+    };
+    if (paired) for (let i = 0; i + 1 < width; i += 2) add(i, i + 1, nameRow[i] || nameRow[i + 1]);
+    else for (let i = xCol + 1; i < width; i++) add(xCol, i, nameRow[i]);
+    return list;
+  }
+
+  // ---------- JCAMP-DX ----------
+  const SQZ = '@ABCDEFGHI', sqz = 'abcdefghi', DIF = '%JKLMNOPQR', dif = 'jklmnopqr', DUP = 'STUVWXYZs';
+  // One line of (X++(Y..Y)): returns the x at the start and pushes the values onto y.
+  function asdf(line, y, state) {
+    const tokens = line.match(/[@A-Ia-i%J-Rj-rS-Zs?]\d*(?:\.\d+)?|[+-]?\d*\.?\d+(?:[eE][+-]\d+)?/g);
+    if (!tokens) return null;
+    const x = Number(tokens[0]);
+    const check = state.dif; // after a line that ends in differences, the next line repeats its last value
+    let first = true, last = null, step = null;
+    const push = (v) => { if (first && check) { first = false; last = v; if (v !== null && y.length && Math.abs(v - y[y.length - 1]) > 1e-6 * Math.max(1, Math.abs(v))) state.bad = true; return; } first = false; y.push(v); last = v; };
+    for (const tok of tokens.slice(1)) {
+      const c = tok[0], rest = tok.slice(1);
+      let i;
+      if (c === '?') { push(null); step = null; }
+      else if ((i = SQZ.indexOf(c)) >= 0) { push(Number(i + rest)); step = null; }
+      else if ((i = sqz.indexOf(c)) >= 0) { push(-Number(i + 1 + rest)); step = null; }
+      else if ((i = DIF.indexOf(c)) >= 0) { step = Number(i + rest); push(last + step); }
+      else if ((i = dif.indexOf(c)) >= 0) { step = -Number(i + 1 + rest); push(last + step); }
+      else if ((i = DUP.indexOf(c)) >= 0) { for (let n = Number(i + 1 + rest); n > 1; n--) push(step === null ? last : last + step); }
+      else { push(Number(tok)); step = null; }
+    }
+    state.dif = step !== null;
+    return x;
+  }
+  function jcamp(name, content) {
+    const list = [], blocks = [{}];
+    let sawOther = false;
+    for (const part of content.replace(/\r\n?/g, '\n').split(/^\s*##/m).slice(1)) {
+      const eq = part.indexOf('=');
+      if (eq < 0) continue;
+      const key = part.slice(0, eq).toUpperCase().replace(/[\s\-/_]/g, ''), value = part.slice(eq + 1).replace(/\$\$.*$/gm, '');
+      if (key === 'TITLE') { blocks.push({ TITLE: value.trim().split('\n')[0] }); continue; }
+      const b = blocks[blocks.length - 1];
+      if (key === 'END') { if (blocks.length > 1) blocks.pop(); continue; }
+      if (!['XYDATA', 'XYPOINTS', 'PEAKTABLE', 'NTUPLES'].includes(key)) { b[key] ??= value.trim(); continue; }
+      const [form, ...rows] = value.trim().split('\n');
+      if (key === 'PEAKTABLE' || key === 'NTUPLES' || /NMR|MASS|MOBILITY|FID/i.test(b.DATATYPE ?? '')) { sawOther = true; continue; }
+      const xf = Number(b.XFACTOR ?? 1) || 1, yf = Number(b.YFACTOR ?? 1) || 1;
+      let x = [], y = [], warn = null;
+      if (/XY\.\.XY/i.test(form.replace(/\s/g, ''))) {
+        for (const row of rows) { const v = (row.match(/[+-]?\d*\.?\d+(?:[eE][+-]?\d+)?/g) ?? []).map(Number); for (let i = 0; i + 1 < v.length; i += 2) { x.push(v[i] * xf); y.push(v[i + 1] * yf); } }
+      } else {
+        const state = { dif: false, bad: false }, starts = [];
+        for (const row of rows) { if (!row.trim()) continue; const at = state.dif ? y.length - 1 : y.length, x0 = asdf(row, y, state); if (x0 !== null) starts.push([at, x0 * xf]); }
+        // A last line with only the check value of a DIF block adds nothing.
+        const n = y.length, first = Number(b.FIRSTX), last = Number(b.LASTX), declared = Number(b.NPOINTS);
+        const step = (last - first) / (n - 1), end = starts[starts.length - 1] ?? [0, first];
+        const fits = Number.isFinite(step) && step !== 0 && Math.abs(first + step * end[0] - end[1]) <= Math.max(2 * Math.abs(step), Math.abs(xf));
+        if (fits) x = y.map((_, i) => first + step * i);
+        else { // the header does not match the data: use the x at the start of each line
+          if (starts.length < 2) fail('errBroken');
+          let k = 0;
+          x = y.map((_, i) => { while (k < starts.length - 2 && i >= starts[k + 1][0]) k++; const [i0, x0] = starts[k], [i1, x1] = starts[k + 1]; return x0 + (x1 - x0) * (i - i0) / (i1 - i0); });
+          warn = 'warnHeader';
+        }
+        if (state.bad) warn = 'warnCheck';
+        if (Number.isFinite(declared) && declared !== n) warn ??= 'warnPoints';
+        y = y.map((v) => (v === null ? null : v * yf));
+      }
+      const raman = /RAMAN/i.test(b.DATATYPE ?? '');
+      const s = finish({ name: b.TITLE, x, y, rawX: b.XUNITS, rawY: b.YUNITS, warn, xUnit: raman && xUnit(b.XUNITS) === 'cm-1' ? 'raman' : undefined });
+      if (s) list.push(s);
+    }
+    if (!list.length) fail(sawOther ? 'errOther' : 'errNoData');
+    return list;
+  }
+
+  // ---------- binary ----------
+  const latin = (b, from, len) => { const part = b.subarray(from, from + len), end = part.indexOf(0); return new TextDecoder('windows-1252').decode(end < 0 ? part : part.subarray(0, end)).replace(/\s+/g, ' ').trim(); };
+  const line = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+  const floats = (v, at, n) => { if (n < 3 || at < 0 || at + 4 * n > v.byteLength) fail('errBroken'); return Array.from({ length: n }, (_, i) => v.getFloat32(at + 4 * i, true)); };
+
+  // Thermo OMNIC .spa: a table of 16-byte entries at 304 points to the header (2) and the values (3).
+  function spa(name, b, v) {
+    let head = null, data = null;
+    for (let p = 304; p + 16 <= b.length; p += 16) {
+      const key = b[p];
+      if (key === 2) head = v.getUint32(p + 2, true);
+      else if (key === 3) data ??= [v.getUint32(p + 2, true), v.getUint32(p + 6, true)];
+      else if (key === 0 || key === 1) break;
+    }
+    if (head === null || !data || head + 24 > b.length) fail('errBroken');
+    const n = v.getUint32(head + 4, true);
+    if (n * 4 > data[1]) fail('errBroken');
+    const y = floats(v, data[0], n), kx = b[head + 8], ky = b[head + 12];
+    if (kx === 2) fail('errOther');
+    return [finish({ name: latin(b, 30, 256), x: line(v.getFloat32(head + 16, true), v.getFloat32(head + 20, true), n), y,
+      xUnit: { 1: 'cm-1', 3: 'nm', 4: 'um', 32: 'raman' }[kx] ?? '', yUnit: { 16: '%T', 17: 'A', 11: '%R', 21: 'R', 31: 'I' }[ky] ?? '' })];
+  }
+  // PerkinElmer .sp: blocks of id (2 bytes), size (4 bytes) and content, inside one outer block.
+  function sp(name, b, v) {
+    let range = null, y = null;
+    const parts = {};
+    for (let p = 50; p + 6 <= b.length;) {
+      const id = v.getUint16(p, true), size = v.getInt32(p + 2, true);
+      p += 6;
+      if (size < 0 || p + size > b.length) break;
+      parts[id] ??= [p, size];
+      p += size;
+    }
+    if (parts[35698]) range = [v.getFloat64(parts[35698][0] + 2, true), v.getFloat64(parts[35698][0] + 10, true)];
+    if (parts[35708]) { const [p] = parts[35708], n = v.getUint32(p + 2, true) / 8; if (p + 6 + 8 * n > b.length) fail('errBroken'); y = Array.from({ length: n }, (_, i) => v.getFloat64(p + 6 + 8 * i, true)); }
+    if (!range || !y) fail('errBroken');
+    const str = (id) => (parts[id] ? latin(b, parts[id][0] + 4, v.getUint16(parts[id][0] + 2, true)) : '');
+    return [finish({ name: str(35713), x: line(range[0], range[1], y.length), y, rawX: str(35703), rawY: str(35704) })];
+  }
+  // Galactic/Thermo GRAMS .spc, new (0x4B) and old (0x4D) version, little-endian.
+  function spc(name, b, v) {
+    const flags = b[0], version = b[1], list = [];
+    const short = flags & 1, ownExp = flags & 4, xyxy = flags & 64, xvals = flags & 128;
+    const X = { 1: 'cm-1', 2: 'um', 3: 'nm', 13: 'raman' }, Y = { 2: 'A', 4: 'I', 11: '%T', 12: 'I', 128: 'T', 129: 'R' };
+    const unitY = (code, y) => { const max = y.reduce((m, q) => Math.max(m, q), -Infinity), u = Y[code] ?? ''; return code === 11 ? '' : (u === 'T' || u === 'R') && max > 2 ? '%' + u : u; };
+    if (version === 0x4b) {
+      if (b.length < 544) fail('errBroken');
+      const exp = v.getInt8(3), n = v.getUint32(4, true), first = v.getFloat64(8, true), last = v.getFloat64(16, true), subs = v.getUint32(24, true), kx = b[28], ky = b[29];
+      if ([4, 5, 6, 7, 8, 9, 10].includes(kx)) fail('errOther');
+      const comment = latin(b, 88, 130);
+      let p = 512, x = null;
+      if (xvals && !xyxy) { x = floats(v, p, n); p += 4 * n; } else if (!xyxy) x = line(first, last, n);
+      for (let i = 0; i < Math.min(subs, MAX + 1); i++) {
+        if (p + 32 > b.length) break;
+        const subExp = v.getInt8(p + 1), e = b[3] === 128 ? -128 : ownExp && subs > 1 ? subExp : exp, m = xyxy ? v.getUint32(p + 16, true) : n;
+        p += 32;
+        let own = x;
+        if (xyxy) { own = floats(v, p, m); p += 4 * m; }
+        let y;
+        if (e === -128) { y = floats(v, p, m); p += 4 * m; }
+        else if (short) { if (p + 2 * m > b.length) fail('errBroken'); y = Array.from({ length: m }, (_, k) => v.getInt16(p + 2 * k, true) * 2 ** (e - 16)); p += 2 * m; }
+        else { if (p + 4 * m > b.length) fail('errBroken'); y = Array.from({ length: m }, (_, k) => v.getInt32(p + 4 * k, true) * 2 ** (e - 32)); p += 4 * m; }
+        const s = finish({ name: subs > 1 ? '' : comment, x: own, y, xUnit: X[kx] ?? '', yUnit: unitY(ky, y) });
+        if (s) list.push(s);
+      }
+    } else if (version === 0x4d) {
+      const exp = v.getInt16(2, true), n = v.getFloat32(4, true), first = v.getFloat32(8, true), last = v.getFloat32(12, true);
+      let p = 224;
+      while (p + 32 + 4 * n <= b.length && list.length <= MAX) {
+        const own = v.getInt8(p + 1), e = own > 0 ? own : exp;
+        p += 32;
+        const y = b[p - 31] === 128 ? floats(v, p, n) : Array.from({ length: n }, (_, k) => ((v.getUint16(p + 4 * k, true) << 16) | v.getUint16(p + 4 * k + 2, true)) * 2 ** (e - 32));
+        const s = finish({ name: '', x: line(first, last, n), y, xUnit: X[b[16]] ?? '', yUnit: unitY(b[17], y) });
+        if (s) list.push(s);
+        p += 4 * n;
+      }
+      if (list.length === 1) list[0].name = latin(b, 64, 130);
+    } else fail('errSpc');
+    return list;
+  }
+  // Bruker OPUS: a directory of 12-byte entries at 24 points to values and to the parameters that belong to them.
+  function opus(name, b, v) {
+    const blocks = [];
+    for (let p = 24; p + 12 <= 504; p += 12) {
+      const at = v.getInt32(p + 8, true), size = v.getInt32(p + 4, true) * 4;
+      if (at <= 0) break;
+      blocks.push({ type: b[p], channel: b[p + 1], text: b[p + 2], extra: b[p + 3], at, size });
+    }
+    const params = (block) => {
+      const out = {};
+      for (let p = block.at; p + 8 <= Math.min(block.at + block.size, b.length);) {
+        const key = latin(b, p, 3), type = v.getUint16(p + 4, true), len = v.getUint16(p + 6, true) * 2;
+        if (key === 'END' || !key) break;
+        out[key] = type === 0 ? v.getInt32(p + 8, true) : type === 1 ? v.getFloat64(p + 8, true) : latin(b, p + 8, len);
+        p += 8 + len;
+      }
+      return out;
+    };
+    // Result spectra first; a single-beam sample spectrum only if there is no result.
+    const wanted = blocks.filter((q) => q.type === 15 && [16, 48].includes(q.channel) && ![104, 112].includes(q.text)).sort((p, q) => p.extra - q.extra);
+    // Some blocks carry the same type but hold something else, so the stated size and highest and lowest value must fit.
+    for (const data of [...wanted, ...blocks.filter((q) => q.type === 7 && q.channel === 4)]) {
+      const infos = blocks.filter((q) => q.type === data.type + 16 && q.channel === data.channel).sort((p, q) => (q.extra === data.extra) - (p.extra === data.extra));
+      for (const { NPT, FXV, LXV, CSF = 1, DXU = 'WN', PLF = '', MXY, MNY } of infos.map(params)) {
+        if (!(NPT >= 3) || data.size < 4 * NPT || !Number.isFinite(FXV) || !Number.isFinite(LXV)) continue;
+        const y = floats(v, data.at, NPT).map((q) => q * CSF), max = y.reduce((m, q) => Math.max(m, q), -Infinity), min = y.reduce((m, q) => Math.min(m, q), Infinity);
+        const off = (q, said) => said !== undefined && Math.abs(q - said * CSF) > 0.01 * (max - min) && Math.abs(q - said) > 0.01 * (max - min);
+        if (!Number.isFinite(max - min) || off(max, MXY) || off(min, MNY)) continue;
+        const sample = blocks.find((q) => q.type === 160), label = sample ? params(sample).SNM : '';
+        const unit = data.type === 7 ? '' : data.channel === 16 ? 'A' : /^R/.test(PLF) ? 'R' : 'T';
+        return [finish({ name: label ?? '', x: line(FXV, LXV, NPT), y, xUnit: { WN: 'cm-1', MI: 'um', RSH: 'raman' }[DXU] ?? '', yUnit: max > 2 && /^[TR]$/.test(unit) ? '%' + unit : unit })];
+      }
+    }
+    return fail(blocks.length ? 'errOther' : 'errBroken');
+  }
+
+  function decode(b) { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1252').decode(b); } }
+  // The content decides which reader is used, not the extension.
+  function file(name, buffer) {
+    const b = new Uint8Array(buffer), v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    let list;
+    try {
+      if (latin(b, 0, 18) === 'Spectral Data File') list = spa(name, b, v);
+      else if (latin(b, 0, 4) === 'PEPE') list = sp(name, b, v);
+      else if (b[0] === 0x0a && b[1] === 0x0a && b[2] === 0xfe && b[3] === 0xfe) list = opus(name, b, v);
+      else if (/\.spc$/i.test(name) && b[1] !== 0x0a && b.subarray(0, 512).includes(0)) list = spc(name, b, v);
+      else if (b[0] === 0x50 && b[1] === 0x4b) fail('errExcel');
+      else {
+        const wide = (b[0] === 0xff && b[1] === 0xfe) || (b[0] === 0xfe && b[1] === 0xff);
+        if (!wide && b.subarray(0, 2000).includes(0)) fail('errFormat');
+        const s = wide ? new TextDecoder(b[0] === 0xff ? 'utf-16le' : 'utf-16be').decode(b) : decode(b);
+        list = /^\s*##\s*TITLE\s*=/im.test(s.slice(0, 5000)) ? jcamp(name, s) : text(name, s);
+      }
+    } catch (e) { if (e instanceof ReadError) throw e; throw new ReadError('errBroken'); } // e.g. reading past the end
+    return tidy(name, list);
+  }
+  function tidy(name, list) {
+    list = list.filter(Boolean);
+    if (!list.length) fail('errNoData');
+    const dated = /^\w{3} \w{3} \d\d \d\d:/; // OMNIC uses the date as the name if nobody typed one; the file name says more
+    const base = name.replace(/\.[^.]{1,5}$/, ''), extra = Math.max(0, list.length - MAX);
+    return { extra, spectra: list.slice(0, MAX).map((s, i) => ({ ...s, name: ((dated.test(s.name) ? '' : s.name) || (list.length > 1 ? `${base} ${i + 1}` : base)).slice(0, 80) })) };
+  }
+  return { file, paste: (name, s) => tidy(name, text(name, s)), text, jcamp, ReadError, MAX };
+})();
+globalThis.Read = Read;
+</script>
+<script>
+'use strict';
+// The calculations on spectra, without anything from the screen.
+const Calc = {
+  // ---------- units ----------
+  convertX(v, from, to) { // nm, um and cm-1 describe the same thing; a Raman shift does not
+    if (from === to) return v;
+    const nm = from === 'nm' ? v : from === 'um' ? v * 1000 : 1e7 / v;
+    return to === 'nm' ? nm : to === 'um' ? nm / 1000 : 1e7 / nm;
+  },
+  canX: (from, to) => from === to || (['nm', 'um', 'cm-1'].includes(from) && ['nm', 'um', 'cm-1'].includes(to)),
+  canY: (from, to) => from === to || (['A', '%T', 'T'].includes(from) && ['A', '%T', 'T'].includes(to)) || (/R$/.test(from) && /R$/.test(to)),
+  // A = -log10(T). A transmittance of zero or less has no absorbance and becomes a gap.
+  convertY(v, from, to) {
+    if (v === null || from === to) return v;
+    if (/R$/.test(from)) return from === '%R' ? v / 100 : v * 100;
+    const T = from === 'A' ? 10 ** -v : from === '%T' ? v / 100 : v;
+    if (to === 'A') return T > 0 ? -Math.log10(T) : null;
+    return to === '%T' ? T * 100 : T;
+  },
+  // Transmittance and reflectance: bands point down and the empty level is 100 % (or 1), not 0.
+  isDown: (unit) => ['%T', 'T', '%R', 'R'].includes(unit),
+  full: (unit) => (unit[0] === '%' ? 100 : 1),
+
+  // ---------- baseline and scaling ----------
+  valueAt(x, y, at) { // on the straight line between the two nearest points; null outside the data
+    if (at < x[0] || at > x[x.length - 1]) return null;
+    let a = 0, b = x.length - 1;
+    while (b - a > 1) { const m = (a + b) >> 1; if (x[m] <= at) a = m; else b = m; }
+    if (x[a] === at) return y[a];
+    if (x[b] === at) return y[b];
+    return y[a] === null || y[b] === null ? null : y[a] + (y[b] - y[a]) * (at - x[a]) / (x[b] - x[a]);
+  },
+  // Rubber band: a line stretched along the underside (or top) that touches the spectrum but never crosses it.
+  rubberband(x, y, top = false) {
+    const s = top ? -1 : 1, hull = [];
+    for (let i = 0; i < x.length; i++) {
+      if (y[i] === null) continue;
+      while (hull.length > 1) {
+        const a = hull[hull.length - 2], b = hull[hull.length - 1];
+        if ((x[b] - x[a]) * s * (y[i] - y[a]) - (x[i] - x[a]) * s * (y[b] - y[a]) > 0) break;
+        hull.pop();
+      }
+      hull.push(i);
+    }
+    const out = new Array(x.length).fill(null);
+    for (let k = 0; k + 1 < hull.length; k++) {
+      const a = hull[k], b = hull[k + 1];
+      for (let i = a; i <= b; i++) out[i] = y[a] + (y[b] - y[a]) * (x[i] - x[a]) / (x[b] - x[a]);
+    }
+    return out;
+  },
+  // Straight lines through the spectrum at the chosen x values; level before the first and after the last one.
+  // null if one of the values lies outside the spectrum.
+  through(X, Y, x, points) {
+    const p = [...points].sort((a, b) => a - b), v = p.map((q) => Calc.valueAt(X, Y, q));
+    if (v.includes(null)) return null;
+    let k = 0;
+    return x.map((q) => {
+      while (k < p.length - 1 && q > p[k + 1]) k++;
+      return q <= p[0] ? v[0] : k === p.length - 1 ? v[k] : q >= p[p.length - 1] ? v[p.length - 1] : v[k] + (v[k + 1] - v[k]) * (q - p[k]) / (p[k + 1] - p[k]);
+    });
+  },
+  // Does everything for one spectrum. opt: { xUnit, yUnit, from, to, base, baseAt, basePoints, baseShow, norm, normAt }
+  // Returns { x, y, line, index, problems }: only the points inside from..to, x rising; index gives each point's place in the file.
+  // With baseShow the baseline is not taken off but returned as line, to be drawn.
+  process(s, opt) {
+    const problems = [], pts = [];
+    for (let i = 0; i < s.x.length; i++) {
+      const x = Calc.convertX(s.x[i], s.xUnit, opt.xUnit);
+      if (Number.isFinite(x) && !(s.x[i] <= 0 && s.xUnit !== opt.xUnit)) pts.push([x, Calc.convertY(s.y[i], s.yUnit, opt.yUnit), i]);
+    }
+    pts.sort((a, b) => a[0] - b[0]);
+    const X = pts.map((p) => p[0]), Y = pts.map((p) => p[1]);
+    if (s.y.some((v, i) => v !== null && pts[i] && Calc.convertY(v, s.yUnit, opt.yUnit) === null)) problems.push('gaps');
+    const down = Calc.isDown(opt.yUnit), full = Calc.full(opt.yUnit), part = pts.filter((p) => p[0] >= opt.from && p[0] <= opt.to);
+    const x = part.map((p) => p[0]), index = part.map((p) => p[2]);
+    let y = part.map((p) => p[1]);
+    const values = y.filter((v) => v !== null);
+    if (values.length < 2) return { x: [], y: [], line: null, index: [], problems: ['outside'] };
+    const each = (f) => { y = y.map((v, i) => (v === null ? null : f(v, i))); };
+    const lowest = (v) => v.reduce((a, b) => Math.min(a, b)), highest = (v) => v.reduce((a, b) => Math.max(a, b));
+    let line = null;
+    if (opt.base === 'min') line = new Array(x.length).fill(down ? highest(values) : lowest(values));
+    if (opt.base === 'at') line = opt.baseAt === null ? null : Calc.through(X, Y, x, [opt.baseAt]);
+    if (opt.base === 'band') line = Calc.rubberband(x, y, down);
+    if (opt.base === 'points' && opt.basePoints.length) line = Calc.through(X, Y, x, opt.basePoints);
+    if (line && down && line.some((v) => v !== null && v <= 0)) line = null;
+    if (!line && opt.base !== 'none' && !(opt.base === 'points' && !opt.basePoints.length)) problems.push('base');
+    // Absorbance and signals: subtract. Transmittance: divide, because a loss of light multiplies.
+    if (line && !opt.baseShow) { const b = line; each((v, i) => (down ? v / b[i] * full : v - b[i])); line = null; }
+    if (opt.norm !== 'none' && !down) {
+      const ref = opt.norm === 'max' ? highest(y.filter((v) => v !== null)) : opt.normAt === null ? null : Calc.valueAt(x, y, opt.normAt);
+      if (ref === null || ref <= 0) problems.push('norm'); else { each((v) => v / ref); line = line && line.map((v) => (v === null ? null : v / ref)); }
+    }
+    return { x, y, line, index, problems };
+  },
+  // a - k * b at the points of a, for two results of process. Where b has no point at the same x, the value lies on
+  // the straight line between its two neighbours. Only the part that both spectra cover.
+  difference(a, b, k) {
+    const x = [], y = [], index = [], problems = [...new Set([...a.problems, ...b.problems])], lo = b.x[0], hi = b.x[b.x.length - 1], eps = (hi - lo) * 1e-9;
+    let j = 0, between = false;
+    a.x.forEach((q, i) => {
+      if (!b.x.length || q < lo - eps || q > hi + eps) return;
+      while (j < b.x.length - 1 && b.x[j + 1] <= q + eps) j++;
+      const same = Math.abs(b.x[j] - q) <= eps, v = same ? b.y[j] : Calc.valueAt(b.x, b.y, q);
+      if (!same) between = true;
+      x.push(q); index.push(a.index[i]);
+      y.push(a.y[i] === null || v === null ? null : a.y[i] - k * v);
+    });
+    if (y.filter((v) => v !== null).length < 2) return { x: [], y: [], line: null, index: [], problems: ['outside'], between };
+    return { x, y, line: null, index, problems, between };
+  },
+
+  // ---------- peaks ----------
+  // Every local maximum with its prominence: how far it stands out above the higher of the two valleys beside it.
+  // Same definition as SciPy, except that of two equally high peaks only the first counts as the main one:
+  // rounded data would otherwise label one band twice. A flat top counts once, in the middle.
+  peaks(y, down = false) {
+    const v = y.map((q) => (q === null ? -Infinity : down ? -q : q)), out = [];
+    for (let i = 1; i < v.length - 1; i++) {
+      if (!(v[i] > v[i - 1])) continue;
+      let j = i;
+      while (j + 1 < v.length && v[j + 1] === v[i]) j++;
+      if (j + 1 >= v.length || v[j + 1] > v[i] || v[i - 1] === -Infinity || v[j + 1] === -Infinity) { i = j; continue; }
+      let left = v[i], right = v[i];
+      for (let k = i - 1; k >= 0 && v[k] < v[i] && v[k] !== -Infinity; k--) left = Math.min(left, v[k]);
+      for (let k = j + 1; k < v.length && v[k] <= v[i] && v[k] !== -Infinity; k++) right = Math.min(right, v[k]);
+      out.push({ i: (i + j) >> 1, prominence: v[i] - Math.max(left, right) });
+      i = j;
+    }
+    return out;
+  },
+  // The peaks to label: automatic ones at or above `least` (part of the height of the spectrum), at most `most`,
+  // without those the person removed, plus those the person added. added and removed hold places in the file.
+  // both: a difference spectrum, with peaks above zero and dips below zero. Each must also stand that far from zero,
+  // or the valley between two bands would count as a dip.
+  choose(p, { down, both = false, auto, least, most, added, removed }) {
+    const values = p.y.filter((v) => v !== null);
+    if (!values.length) return [];
+    const span = values.reduce((a, b) => Math.max(a, b)) - values.reduce((a, b) => Math.min(a, b));
+    const near = (list, i) => list.some((q) => Math.abs(q - p.index[i]) <= 3);
+    const all = !auto || !(span > 0) ? [] : both ? [...Calc.peaks(p.y).filter((q) => p.y[q.i] >= least * span), ...Calc.peaks(p.y, true).filter((q) => -p.y[q.i] >= least * span)] : Calc.peaks(p.y, down);
+    const found = all.filter((q) => q.prominence >= least * span).sort((a, b) => b.prominence - a.prominence).slice(0, most).map((q) => q.i);
+    const own = added.map((q) => p.index.indexOf(q)).filter((i) => i >= 0 && p.y[i] !== null);
+    return [...own, ...found.filter((i) => !near(removed, i) && !near(added, i))].sort((a, b) => a - b);
+  },
+  // Where a click means a peak: the highest (or lowest) point nearby. On a shoulder, where the highest
+  // point is only the edge of the window, it is the clicked place itself.
+  snap(p, at, reach, down) {
+    let nearest = -1, best = -1;
+    p.x.forEach((x, i) => {
+      if (p.y[i] === null) return;
+      if (nearest < 0 || Math.abs(x - at) < Math.abs(p.x[nearest] - at)) nearest = i;
+      if (Math.abs(x - at) <= reach && (best < 0 || (down ? p.y[i] < p.y[best] : p.y[i] > p.y[best]))) best = i;
+    });
+    if (best < 0) return nearest;
+    const a = p.y[best - 1] ?? null, b = p.y[best + 1] ?? null, v = p.y[best];
+    const isTop = a !== null && b !== null && (down ? a >= v && b >= v : a <= v && b <= v);
+    return isTop ? best : nearest;
+  },
+
+  // ---------- axes ----------
+  ticks(from, to, about) {
+    const raw = (to - from) / Math.max(1, about), p = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw * 0.999), out = [];
+    for (let k = Math.ceil(from / step - 1e-9); k * step <= to + step * 1e-9; k++) out.push(k * step === 0 ? 0 : k * step);
+    const digits = Math.max(0, Math.min(8, -Math.floor(Math.log10(step) + 1e-9) + (Math.abs(step / p - 2.5) < 1e-9 ? 1 : 0)));
+    return { step, digits, values: out };
+  },
+};
+globalThis.Calc = Calc;
+</script>
+<script>
+'use strict';
+// Draws the figure as SVG text. All sizes are in points (1/72 inch); the figure gets its real size in millimetres.
+const Figure = (() => {
+  const PT = 72 / 25.4, INK = '#1a1a1a';
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
+  const f = (n) => String(Math.round(n * 100) / 100);
+  const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻', SUB = '₀₁₂₃₄₅₆₇₈₉₊₋', FLAT = '0123456789+−';
+  // Raised and lowered characters become smaller normal ones: many fonts lack a raised minus.
+  const parts = (s) => (s.match(new RegExp(`[${SUP}]+|[${SUB}]+|[^${SUP}${SUB}]+`, 'g')) ?? []).map((p) => {
+    const shift = SUP.includes(p[0]) ? -1 : SUB.includes(p[0]) ? 1 : 0, from = shift < 0 ? SUP : SUB;
+    return { shift, s: shift ? [...p].map((c) => FLAT[from.indexOf(c)]).join('') : p };
+  });
+  // A rough width for when there is no browser to measure in (tests).
+  const guess = (s, size) => [...s].reduce((w, c) => w + (/[ilj.,:;'|!]/.test(c) ? 0.28 : /[mwMW%]/.test(c) ? 0.86 : /[A-Z]/.test(c) ? 0.68 : 0.556), 0) * size;
+
+  function draw(curves, opt) {
+    const measure = opt.measure ?? guess, size = opt.font, small = size;
+    const width = (s, z = size) => parts(s).reduce((w, p) => w + measure(p.s, p.shift ? z * 0.72 : z), 0);
+    const cut = (s, max, z = size) => { if (width(s, z) <= max) return s; while (s.length > 1 && width(s + '…', z) > max) s = s.slice(0, -1); return s.trimEnd() + '…'; };
+    const W = opt.w * PT, H = opt.h * PT, out = [], hits = [];
+    const text = (x, y, s, { anchor = 'start', fill = INK, rotate = 0, z = size } = {}) => {
+      let moved = 0;
+      const body = parts(s).map((p) => { const dy = p.shift * z * 0.33 - moved; moved = p.shift * z * 0.33; return !p.shift && !dy ? esc(p.s) : `<tspan dy="${f(dy)}" font-size="${f(p.shift ? z * 0.72 : z)}">${esc(p.s)}</tspan>`; }).join('');
+      out.push(`<text x="${f(x)}" y="${f(y)}" font-size="${f(z)}" fill="${fill}"${anchor === 'start' ? '' : ` text-anchor="${anchor}"`}${rotate ? ` transform="rotate(${rotate} ${f(x)} ${f(y)})"` : ''}>${body}</text>`);
+    };
+    const stroke = (d, colour, w, dash = '') => out.push(`<path d="${d}" fill="none" stroke="${colour}" stroke-width="${f(w)}" stroke-linejoin="round" stroke-linecap="${dash ? 'butt' : 'round'}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`);
+    const number = (v, digits) => { const s = Math.abs(v).toFixed(digits); return (v < 0 && Number(s) !== 0 ? '−' : '') + (opt.comma ? s.replace('.', ',') : s); };
+
+    // ---------- values ----------
+    const span = Math.max(...curves.map((c) => { const v = c.y.filter((q) => q !== null); return v.reduce((a, b) => Math.max(a, b)) - v.reduce((a, b) => Math.min(a, b)); }), 0) || 1;
+    const lift = (k) => (opt.stack ? (curves.length - 1 - k) * opt.stack * span : 0); // the first spectrum is on top
+    const Y = curves.map((c, k) => c.y.map((v) => (v === null ? null : v + lift(k))));
+    const points = (k, i) => (curves[k].diff ? curves[k].y[i] < 0 : opt.down); // does this peak point down?
+    let lo = Infinity, hi = -Infinity;
+    for (const y of Y) for (const v of y) if (v !== null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    if (lo === hi) { lo -= 0.5; hi += 0.5; }
+
+    // ---------- names above the figure ----------
+    const pad = size * 0.5, lineH = size * 1.35, key = size * 2.4;
+    let top = pad, rows = [];
+    if (opt.names === 'above') {
+      let row = [], used = 0;
+      const room = W - 2 * pad;
+      curves.forEach((c, k) => {
+        const s = cut(c.name, room - key - size * 0.5), w = key + size * 0.5 + width(s);
+        if (row.length && used + size * 1.4 + w > room) { rows.push(row); row = []; used = 0; }
+        const x = used + (row.length ? size * 1.4 : 0);
+        row.push({ k, s, x }); used = x + w;
+      });
+      if (row.length) rows.push(row);
+      top += rows.length * lineH + size * 0.3;
+    }
+
+    // ---------- plot area ----------
+    const showY = !opt.stack && opt.showY;
+    const bottom = H - pad - (opt.xLabel ? lineH * 1.05 : 0) - lineH - size * 0.35;
+    const plotH = Math.max(20, bottom - top - size * 0.3);
+    top = bottom - plotH;
+    // Room for the peak labels, on the side to which the peaks point.
+    const digits = opt.decimals, labelText = (v) => number(v, digits);
+    const long = Math.max(0, ...curves.flatMap((c) => c.peaks.map((i) => width(labelText(c.x[i]), small))));
+    const need = long ? (opt.vertical ? long : small * 0.8) + size * 1.1 : 0;
+    const r = hi - lo;
+    let y0 = opt.yMin ?? (!opt.stack && lo >= 0 && lo < 0.35 * hi && !opt.down ? 0 : lo - r * 0.05), y1 = opt.yMax ?? hi + r * 0.05;
+    for (let n = 0; n < 6 && need && need < plotH * 0.6; n++) {
+      const perPt = (y1 - y0) / plotH;
+      curves.forEach((c, k) => c.peaks.forEach((i) => {
+        const v = Y[k][i];
+        if (points(k, i)) { if (opt.yMin === null && v - need * perPt < y0) y0 = v - need * perPt; } else if (opt.yMax === null && v + need * perPt > y1) y1 = v + need * perPt;
+      }));
+    }
+    if (!(y1 > y0)) y1 = y0 + 1;
+    const yt = Calc.ticks(y0, y1, plotH / (size * 3.4));
+    const tickW = showY ? Math.max(...yt.values.map((v) => width(number(v, yt.digits)))) + size * 0.65 : 0;
+    const left = pad + (opt.yLabel ? lineH : 0) + tickW + (showY ? 0 : size * 0.3);
+    // Names at the end of the lines need room on the right; so does half of the last number on the axis.
+    const names = opt.names === 'end' ? curves.map((c) => cut(c.name, W * 0.32)) : [];
+    const right = W - pad - (names.length ? Math.max(...names.map((s) => width(s))) + size * 0.6 : size * 1.2);
+    const plotW = Math.max(20, right - left);
+    const toX = (x) => left + (opt.reverse ? opt.to - x : x - opt.from) / (opt.to - opt.from) * plotW;
+    const toY = (y) => bottom - (y - y0) / (y1 - y0) * plotH;
+
+    // ---------- axes ----------
+    const long2 = Math.max(width(number(opt.from, 0)), width(number(opt.to, 0)));
+    const xt = Calc.ticks(opt.from, opt.to, plotW / Math.max(size * 4.2, long2 * 1.9)), tick = size * 0.35;
+    if (opt.grid) stroke(xt.values.map((v) => `M${f(toX(v))} ${f(top)}V${f(bottom)}`).join('') + (showY ? yt.values.map((v) => `M${f(left)} ${f(toY(v))}H${f(right)}`).join('') : ''), '#dcdcdc', 0.5);
+    stroke(opt.box ? `M${f(left)} ${f(top)}H${f(right)}V${f(bottom)}H${f(left)}Z` : `M${f(left)} ${f(top)}V${f(bottom)}H${f(right)}`, INK, 0.8);
+    const minor = [];
+    for (let k = Math.ceil(opt.from / (xt.step / 2) - 1e-9); k * xt.step / 2 <= opt.to + 1e-9; k++) minor.push(k * xt.step / 2);
+    stroke(xt.values.map((v) => `M${f(toX(v))} ${f(bottom)}v${f(tick)}`).join('') + minor.map((v) => `M${f(toX(v))} ${f(bottom)}v${f(tick * 0.6)}`).join('') + (showY ? yt.values.map((v) => `M${f(left)} ${f(toY(v))}h${f(-tick)}`).join('') : ''), INK, 0.8);
+    xt.values.forEach((v) => text(toX(v), bottom + tick + size * 0.95, number(v, xt.digits), { anchor: 'middle' }));
+    if (showY) yt.values.forEach((v) => text(left - tick - size * 0.25, toY(v) + size * 0.35, number(v, yt.digits), { anchor: 'end' }));
+    if (opt.xLabel) text((left + right) / 2, H - pad - size * 0.25, cut(opt.xLabel, W - 2 * pad), { anchor: 'middle' });
+    if (opt.yLabel) text(pad + size * 0.8, (top + bottom) / 2, cut(opt.yLabel, H - 2 * pad), { anchor: 'middle', rotate: -90 });
+
+    // ---------- curves ----------
+    // cover[k][column]: highest and lowest place of curve k in each column of 1 pt, to keep labels off the lines.
+    const cover = curves.map(() => []);
+    const mark = (k, xa, ya, xb, yb) => {
+      const [p, q, r1, r2] = xa <= xb ? [xa, xb, ya, yb] : [xb, xa, yb, ya];
+      for (let c = Math.floor(p); c <= Math.floor(q); c++) {
+        const at = (x) => (q === p ? r1 : r1 + (r2 - r1) * (Math.min(q, Math.max(p, x)) - p) / (q - p)), u = at(c), w = at(c + 1), one = q === p;
+        const lowY = one ? Math.min(ya, yb) : Math.min(u, w), highY = one ? Math.max(ya, yb) : Math.max(u, w), e = (cover[k][c] ??= [Infinity, -Infinity]);
+        e[0] = Math.min(e[0], lowY); e[1] = Math.max(e[1], highY);
+      }
+    };
+    const order = curves.map((_, k) => k).reverse(); // the first spectrum is drawn last, so it lies on top
+    const trace = (at, X, V, colour, w, dash) => { // at: the place in cover
+      const P = [];
+      // At most four points per 0.1 pt: first, highest, lowest and last. That keeps every peak and makes the file small.
+      let bin = null, group = [];
+      const flush = () => { if (!group.length) return; const s = [...group].sort((a, b) => a[1] - b[1]); P.push(...group.filter((p, i) => i === 0 || i === group.length - 1 || p === s[0] || p === s[s.length - 1])); group = []; };
+      X.forEach((x, i) => {
+        if (V[i] === null) { flush(); P.push(null); bin = null; return; }
+        const p = [toX(x), toY(V[i])], b = Math.floor(p[0] * 10);
+        if (b !== bin) { flush(); bin = b; }
+        group.push(p);
+      });
+      flush();
+      let d = '', pen = null;
+      for (let i = 1; i < P.length; i++) {
+        if (!P[i - 1] || !P[i]) { pen = null; continue; }
+        let [xa, ya] = P[i - 1], [xb, yb] = P[i];
+        if ((ya < top && yb < top) || (ya > bottom && yb > bottom)) { pen = null; continue; }
+        const clip = (x1, q1, x2, q2) => { for (const e of [top, bottom]) if ((e === top ? q1 < e : q1 > e)) { x1 += (x2 - x1) * (e - q1) / (q2 - q1); q1 = e; } return [x1, q1]; };
+        const a = clip(xa, ya, xb, yb), b = clip(xb, yb, xa, ya);
+        if (!pen || pen[0] !== a[0] || pen[1] !== a[1]) d += `M${f(a[0])} ${f(a[1])}`;
+        d += `L${f(b[0])} ${f(b[1])}`;
+        pen = b;
+        mark(at, a[0], a[1], b[0], b[1]);
+      }
+      if (d) stroke(d, colour, w, dash);
+    };
+    for (const k of order) if (curves[k].diff) trace(cover.push([]) - 1, [opt.from, opt.to], [lift(k), lift(k)], '#8a8a8a', 0.5, ''); // zero
+    for (const k of order) {
+      const c = curves[k];
+      trace(k, c.x, Y[k], c.colour, c.width, c.dash);
+      if (!c.line) continue;
+      trace(cover.push([]) - 1, c.x, c.line.map((v) => (v === null ? null : v + lift(k))), c.colour, 0.8, '2 2');
+      for (const q of c.marks ?? []) { const v = Calc.valueAt(c.x, c.line, q); if (v !== null && toY(v + lift(k)) >= top && toY(v + lift(k)) <= bottom) out.push(`<circle cx="${f(toX(q))}" cy="${f(toY(v + lift(k)))}" r="${f(size * 0.28)}" fill="#fff" stroke="${c.colour}" stroke-width="1"/>`); }
+    }
+
+    // ---------- names ----------
+    rows.forEach((row, n) => row.forEach(({ k, s, x }) => {
+      const base = pad + n * lineH + size * 0.95;
+      stroke(`M${f(pad + x)} ${f(base - size * 0.33)}h${f(key)}`, curves[k].colour, Math.max(curves[k].width, 1.2), curves[k].dash);
+      text(pad + x + key + size * 0.5, base, s);
+    }));
+    if (names.length) {
+      const ends = curves.map((c, k) => {
+        const list = c.x.map((_, i) => i).filter((i) => Y[k][i] !== null), n = Math.max(1, Math.ceil(list.length / 50));
+        const last = opt.reverse ? list.slice(0, n) : list.slice(-n), mid = last.map((i) => Y[k][i]).sort((a, b) => a - b)[n >> 1];
+        return { k, y: Math.min(bottom, Math.max(top, toY(mid))) };
+      }).sort((a, b) => a.y - b.y);
+      const step = size * 1.15;
+      for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + step);
+      let floor = bottom;
+      for (let i = ends.length - 1; i >= 0; i--) { ends[i].y = Math.min(ends[i].y, floor); floor = ends[i].y - step; }
+      ends.forEach((e) => text(right + size * 0.6, e.y + size * 0.35, names[e.k], { fill: curves[e.k].colour }));
+    }
+
+    // ---------- peak labels ----------
+    // Each label looks for the nearest free place: off every line, off the other labels and their pointers.
+    const boxes = [], pointers = [];
+    const overlap = (a, b, m = 0.8) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
+    const crosses = ([xa, ya, xb, yb], box) => { for (let i = 0; i <= 12; i++) { const x = xa + (xb - xa) * i / 12, y = ya + (yb - ya) * i / 12; if (x > box[0] - 0.8 && x < box[2] + 0.8 && y > box[1] - 0.8 && y < box[3] + 0.8) return true; } return false; };
+    const meet = ([a, b, c, d], [e, g, h, i]) => { const s = (x1, y1, x2, y2, x, y) => Math.sign((x2 - x1) * (y - y1) - (y2 - y1) * (x - x1)); return s(a, b, c, d, e, g) !== s(a, b, c, d, h, i) && s(e, g, h, i, a, b) !== s(e, g, h, i, c, d); };
+    const free = (box) => cover.every((c) => { for (let q = Math.floor(box[0] - 0.8); q <= Math.floor(box[2] + 0.8); q++) if (c[q] && c[q][0] < box[3] + 0.8 && c[q][1] > box[1] - 0.8) return false; return true; });
+    const all = curves.flatMap((c, k) => c.peaks.map((i) => ({ k, i, x: toX(c.x[i]), y: toY(Y[k][i]), s: labelText(c.x[i]), dir: points(k, i) ? 1 : -1 }))).filter((p) => p.y >= top - 0.5 && p.y <= bottom + 0.5);
+    all.sort((a, b) => b.dir * b.y - a.dir * a.y); // the highest peaks choose first
+    const moves = [];
+    for (let up = 0; up < plotH; up += 2) for (let side = 0; side <= size * 7; side += 1.5) moves.push([up + side * 1.6, up, side], ...(side ? [[up + side * 1.6, up, -side]] : []));
+    moves.sort((a, b) => a[0] - b[0]);
+    let unplaced = 0;
+    for (const p of all) {
+      const { dir } = p, w = opt.vertical ? small * 0.74 : width(p.s, small), h = opt.vertical ? width(p.s, small) : small * 0.74, gap = size * 0.45;
+      let place = null;
+      for (const [, up, side] of moves) {
+        const x = p.x + side, near = p.y + dir * (gap + up), box = [x - w / 2, dir < 0 ? near - h : near, x + w / 2, dir < 0 ? near : near + h];
+        if (box[1] < top || box[3] > bottom || box[0] < left + 1 || box[2] > right + (names.length ? 0 : size)) continue;
+        const pointer = [p.x, p.y + dir * 1.2, x, near - dir * 0.8];
+        if (boxes.some((b) => overlap(box, b) || crosses(pointer, b)) || pointers.some((q) => crosses(q, box) || meet(q, pointer)) || !free(box)) continue;
+        place = { box, pointer, long: up + Math.abs(side) > 1 };
+        break;
+      }
+      if (!place) { unplaced++; continue; }
+      boxes.push(place.box); pointers.push(place.pointer);
+      const { box, pointer, long: far } = place, colour = curves.length > 1 ? curves[p.k].colour : INK;
+      if (far) stroke(`M${f(pointer[0])} ${f(pointer[1])}L${f(pointer[2])} ${f(pointer[3])}`, colour, 0.5);
+      if (opt.vertical) text((box[0] + box[2]) / 2 + small * 0.36, box[3], p.s, { fill: colour, rotate: -90, z: small });
+      else text((box[0] + box[2]) / 2, box[3], p.s, { anchor: 'middle', fill: colour, z: small });
+      hits.push({ k: p.k, i: p.i, box });
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${f(opt.w)}mm" height="${f(opt.h)}mm" viewBox="0 0 ${f(W)} ${f(H)}" font-family="Arial, Helvetica, 'Liberation Sans', sans-serif">${opt.clear ? '' : `<rect width="${f(W)}" height="${f(H)}" fill="#fff"/>`}${out.join('')}</svg>`;
+    return { svg, W, H, plot: { left, right, top, bottom }, toX, toY, Y, unplaced, hits, y0, y1, boxes, cover,
+      fromX: (px) => { const q = (px - left) / (right - left) * (opt.to - opt.from); return opt.reverse ? opt.to - q : opt.from + q; } };
+  }
+
+  // Writes the resolution into a PNG, so that Word gives the picture its real size.
+  function withDpi(bytes, dpi) {
+    const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+    const chunk = new Uint8Array(21), v = new DataView(chunk.buffer), ppm = Math.round(dpi / 0.0254);
+    v.setUint32(0, 9); chunk.set([0x70, 0x48, 0x59, 0x73], 4); v.setUint32(8, ppm); v.setUint32(12, ppm); chunk[16] = 1; // "pHYs", per metre
+    let crc = 0xffffffff;
+    for (const b of chunk.subarray(4, 17)) crc = table[(crc ^ b) & 255] ^ (crc >>> 8);
+    v.setUint32(17, (crc ^ 0xffffffff) >>> 0);
+    const out = new Uint8Array(bytes.length + 21); // directly after the header, which always takes 33 bytes
+    out.set(bytes.subarray(0, 33)); out.set(chunk, 33); out.set(bytes.subarray(33), 54);
+    return out;
+  }
+  return { draw, withDpi, PT };
+})();
+globalThis.Figure = Figure;
+</script>
+<script>
+'use strict';
+// Invented spectra for the example buttons. Never put real data here: it ends up in a public repository.
+globalThis.Example = (() => {
+  const noise = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+  const comma = (v, d) => v.toFixed(d).replace('.', ',');
+  // Four dilutions of an invented dye, as an Excel export with decimal commas.
+  function uv() {
+    const bands = [[228, 11, 0.62], [276, 14, 0.38], [412, 24, 0.17], [518, 27, 1], [556, 17, 0.46]], r = noise(11);
+    const rows = [['Absorbantie, verzonnen'], ['Golflengte (nm)', ...[10, 7.5, 5, 2.5].map((c) => `Kleurstof ${String(c).replace('.', ',')} mg/L`)]];
+    for (let nm = 210; nm <= 700; nm++) rows.push([nm, ...[1, 0.75, 0.5, 0.25].map((c) => comma(c * 1.12 * bands.reduce((s, [m, w, h]) => s + h * Math.exp(-((nm - m) ** 2) / (2 * w * w)), 0) + 0.012 + r() * 0.002, 4))]);
+    return rows.map((x) => x.join(';')).join('\n');
+  }
+  // Two invented fibres, as transmittance.
+  function ir() {
+    const A = [[3330, 130, 0.42], [2918, 22, 0.24], [2850, 16, 0.13], [1640, 26, 0.12], [1428, 18, 0.16], [1370, 16, 0.2], [1315, 14, 0.16], [1160, 16, 0.34], [1108, 18, 0.42], [1032, 34, 0.72], [898, 12, 0.12], [662, 34, 0.26]];
+    const B = [[2968, 18, 0.07], [1713, 13, 0.78], [1578, 8, 0.05], [1505, 7, 0.09], [1408, 9, 0.22], [1339, 10, 0.24], [1242, 20, 0.86], [1094, 20, 0.82], [1017, 9, 0.42], [871, 9, 0.24], [723, 9, 0.88]];
+    const r = noise(5), band = (list, v) => list.reduce((s, [m, w, h]) => s + h / (1 + ((v - m) / (w * 0.75)) ** 2), 0);
+    const rows = [['Wavenumber (cm-1)', 'Fibre 1 (%T)', 'Fibre 2 (%T)']];
+    for (let v = 4000; v >= 600; v -= 2) rows.push([v, ...[A, B].map((l, i) => (100 * 10 ** (-0.45 * band(l, v) - 0.012 - i * 0.008 - (4000 - v) * 4e-6) + r() * 0.12).toFixed(3))]);
+    return rows.map((x) => x.join(',')).join('\n');
+  }
+  return { uv: { name: 'voorbeeld-uv-vis.csv', text: uv() }, ir: { name: 'voorbeeld-ftir.csv', text: ir() } };
+})();
+</script>
+<script>
+'use strict';
+// Both languages need the same keys; test.js checks that.
+globalThis.TEXT = {
+  nl: {
+    app: 'Spectrumfiguur', choose: 'Spectra openen', startTitle: 'Van meetbestand naar figuur in je verslag',
+    startText: 'Sleep UV-Vis- of FTIR-bestanden in dit venster. De spectra komen over elkaar in één figuur, met de pieken erbij.',
+    uvTitle: 'UV-Vis', irTitle: 'FTIR', uvExample: 'Open UV-Vis-voorbeeld', irExample: 'Open FTIR-voorbeeld',
+    formats: 'Leest CSV en tekst, JCAMP-DX (.jdx, .dx), Thermo OMNIC (.spa), PerkinElmer (.sp), Bruker OPUS (.0) en GRAMS (.spc). Uit Excel kun je kolommen kopiëren en hier plakken.',
+    privacy: 'Je bestanden blijven op je eigen computer. De voorbeelden zijn verzonnen.',
+    opened: 'Geopend: {n}', failed: '{name}: {why}', pasted: 'Geplakt', more: 'Alleen de eerste {max} spectra uit {name} zijn geopend.',
+    errNoData: 'geen kolommen met getallen gevonden.', errComma: 'de komma scheidt hier zowel kolommen als decimalen. Exporteer opnieuw met een puntkomma of tab.', errBroken: 'het bestand is onvolledig of beschadigd.',
+    errOther: 'dit is geen optisch spectrum, maar bijvoorbeeld NMR of massaspectrometrie.', errSpc: 'deze variant van .spc wordt niet gelezen. Exporteer als CSV.', errExcel: 'Excel-bestanden worden niet gelezen. Kopieer de kolommen in Excel en plak ze hier.', errFormat: 'dit bestandstype wordt niet gelezen. Exporteer in de meetsoftware als CSV of JCAMP-DX.',
+    warnHeader: '{name}: de kop van het bestand past niet bij de meetpunten. De x-waarden komen van de regels zelf.', warnCheck: '{name}: een controlegetal in het bestand klopt niet. Vergelijk het spectrum met het origineel.', warnPoints: '{name}: het bestand noemt een ander aantal meetpunten dan erin staat.',
+    noteGuess: '{name}: het bestand noemt geen eenheid voor de x-as. {unit} is een schatting; controleer die bij het spectrum.',
+    noteUnitX: '{name} staat niet in de figuur: de x-as heeft een andere eenheid.', noteUnitY: '{name} staat niet in de figuur: de y-waarden zijn niet om te rekenen naar die van de andere spectra. Met Schalen kan het wel.',
+    noteUnknown: 'Niet elk bestand noemt de y-eenheid. Kies die bij het spectrum als je wilt omrekenen.',
+    note_gaps: '{name}: punten met een transmissie van 0 of lager hebben geen absorbantie en zijn weggelaten.', note_outside: '{name} heeft geen meetpunten in dit bereik.',
+    note_base: '{name}: de basislijn is niet gecorrigeerd. Controleer of het spectrum bij elke gekozen x-waarde een meetwaarde heeft.', note_norm: '{name}: niet geschaald, want de waarde is daar niet hoger dan 0 of ontbreekt.',
+    noteUnplaced: 'Labels die niet passen: {n}. Maak de figuur groter of kies minder pieken.', noteNormT: 'Schalen werkt alleen met absorbantie of een signaal. Kies bij Y-waarden Absorbantie.', noteRange: 'Het bereik klopt niet: Van moet lager zijn dan Tot.', noteEmpty: 'Er is geen spectrum zichtbaar. Klik op een cuvet om het spectrum te tonen.',
+    rack: 'Spectra', shown: '{name} verbergen', hidden: '{name} tonen', name: 'Naam', colour: 'Kleur van {name}', earlier: '{name} naar voren', later: '{name} naar achteren', remove: '{name} verwijderen', unitX: 'X-eenheid van {name}', unitY: 'Y-waarden van {name}',
+    'x_cm-1': 'cm⁻¹', x_nm: 'nm', x_um: 'µm', x_raman: 'cm⁻¹ (Raman)', x_: 'x: onbekend', y_A: 'Absorbantie', 'y_%T': 'Transmissie (%)', y_T: 'Transmissie (0–1)', 'y_%R': 'Reflectie (%)', y_R: 'Reflectie (0–1)', y_I: 'Intensiteit', y_: 'y: onbekend',
+    'label_cm-1': 'Golfgetal (cm⁻¹)', label_nm: 'Golflengte (nm)', label_um: 'Golflengte (µm)', label_raman: 'Ramanverschuiving (cm⁻¹)', label_: 'x', labelY_A: 'Absorbantie', 'labelY_%T': 'Transmissie (%)', labelY_T: 'Transmissie', 'labelY_%R': 'Reflectie (%)', labelY_R: 'Reflectie', labelY_I: 'Intensiteit', labelY_: 'Signaal',
+    scaled: '{y}, geschaald', shifted: '{y}, verschoven',
+    savePng: 'PNG opslaan', saveSvg: 'SVG opslaan', dpi: 'Resolutie', copyFigure: 'Figuur kopiëren', saveData: 'Spectra opslaan (CSV)', outData: 'spectra', copied: 'Gekopieerd', copyFail: 'Kopiëren lukte niet. Sla de figuur op.', saved: 'Opgeslagen bij je downloads', saveFail: 'De afbeelding is te groot. Kies 300 dpi of een kleinere figuur.',
+    clickPoints: 'Klik in de figuur op plaatsen zonder band: daar loopt de basislijn door het spectrum. Klik op een punt om het weg te halen.', clickHint: 'Klik bij een piek om een label te zetten. Klik op een label om het weg te halen.',
+    captionTitle: 'Bijschrift', copyCaption: 'Bijschrift kopiëren', tableTitle: 'Pieken', spectrum: 'Spectrum', saveCsv: 'Pieken opslaan (CSV)', removePeak: 'Label bij {x} weghalen', outFile: 'spectrumfiguur', outPeaks: 'pieken',
+    peaksTitle: 'Pieklabels', auto: 'Pieken automatisch zoeken', least: 'Kleinste piek', most: 'Hoogstens per spectrum', decimals: 'Decimalen', vertical: 'Getallen rechtop', who: 'Automatische labels bij', who_auto: 'Naar aantal spectra', who_all: 'Elk spectrum', who_first: 'Alleen het eerste spectrum', addAt: 'Label bij x', addTo: 'In spectrum', add: 'Label zetten', resetPeaks: 'Eigen labels wissen',
+    processTitle: 'Bewerken', base: 'Basislijn', base_none: 'Zoals gemeten', base_min: 'Laagste absorbantie op 0', base_at: 'Op 0 bij een x-waarde', base_points: 'Door punten die je kiest', basePoints: 'Punten ({unit}), met ; ertussen', baseShow: 'Alleen tekenen, nog niet verrekenen', base_band: 'Elastiek onder het spectrum', baseAt: 'Op 0 bij ({unit})', norm: 'Schalen', norm_none: 'Niet', norm_max: 'Hoogste piek op 1', norm_at: 'Op 1 bij een x-waarde', normAt: 'Op 1 bij ({unit})', stack: 'Onder elkaar schuiven', off: 'uit',
+    diffTitle: 'Verschilspectrum', diffA: 'Spectrum', diffK: 'Factor', diffB: 'Min dit spectrum', diffAdd: 'Verschil toevoegen', diffAdded: 'Verschilspectrum toegevoegd', diffGone: '{name} is ook verwijderd, want een van de twee spectra is weg.', noteDiffT: '{name} staat niet in de figuur: een verschil kan alleen in absorbantie of een signaal. Kies bij Y-waarden Absorbantie.', noteDiffRange: '{name} staat niet in de figuur: de twee spectra overlappen niet in dit bereik.',
+    axesTitle: 'Assen', xUnit: 'X-as', yUnit: 'Y-waarden', from: 'X van', to: 'X tot', yMin: 'Y van', yMax: 'Y tot', reverse: 'Hoogste x-waarde links', xLabel: 'Tekst bij x-as', yLabel: 'Tekst bij y-as', asFile: 'Zoals in het bestand', automatic: 'automatisch',
+    lookTitle: 'Vormgeving', size: 'Formaat', size_page: 'Hele tekstbreedte', size_half: 'Halve tekstbreedte', size_slide: 'Dia', size_own: 'Eigen maat', width: 'Breed (mm)', height: 'Hoog (mm)', font: 'Letter (pt)', names: 'Namen', names_auto: 'Automatisch', names_above: 'Boven de figuur', names_end: 'Naast de lijnen', names_none: 'Geen', line: 'Lijn (pt)', dash: 'Ook streepjes per spectrum', grid: 'Hulplijnen', box: 'Kader rondom',
+    cap_one: 'Spectrum van {names}.', cap_more: 'Spectra van {names}.', and: 'en', cap_converted: 'Transmissie en absorbantie zijn in elkaar omgerekend (A = −log₁₀ T).',
+    cap_min: 'De laagste absorbantie is op 0 gezet.', cap_minT: 'De hoogste waarde is op {full} gezet.', cap_at: 'De absorbantie bij {x} is op 0 gezet.', cap_atT: 'De waarde bij {x} is op {full} gezet.', cap_atI: 'De waarde bij {x} is op 0 gezet.', cap_minI: 'De laagste waarde is op 0 gezet.', cap_band: 'De basislijn is gecorrigeerd met een elastische band (convex omhulsel) over het getoonde bereik.',
+    cap_points: 'De basislijn is gecorrigeerd met rechte lijnen door het spectrum bij {xs}.', cap_show: 'De stippellijn is de gekozen basislijn; die is nog niet verrekend.', cap_diff: '{name} is een verschilspectrum.', cap_diffNamed: '{name} is het verschilspectrum {formula}.', cap_between: 'Waar de meetpunten niet samenvallen, is lineair geïnterpoleerd.', cap_before: 'De genoemde bewerkingen zijn vóór het aftrekken gedaan.', cap_zero: 'De dunne grijze lijn is nul voor het verschil.',
+    cap_max: 'Elk spectrum is geschaald op de hoogste waarde.', cap_normAt: 'Elk spectrum is geschaald op de waarde bij {x}.', cap_except: 'Dat geldt niet voor {names}.', cap_stack: 'De spectra zijn verticaal verschoven voor de leesbaarheid.', cap_peaks: 'Getallen geven de positie van de pieken in {unit}.',
+    sourcesTitle: 'Bronnen',
+    limits: ['Een pieklabel staat op een meetpunt. Er wordt niet tussen meetpunten geschat, dus de stapgrootte van je meting bepaalt de nauwkeurigheid.',
+      'Kleinste piek is de prominentie: hoe ver een piek boven het hoogste van de twee dalen ernaast uitkomt, als deel van de hoogte van het spectrum. Ruis kan ook een label krijgen.',
+      'Een piek die als schouder in een andere piek zit, vindt het programma niet zelf. Klik erop om een label te zetten.',
+      'Een basislijncorrectie en schalen veranderen de hoogte van pieken. Gebruik voor concentraties de gemeten absorbantie. Het bijschrift noemt elke bewerking.',
+      'Bij transmissie wordt een basislijn gedeeld in plaats van afgetrokken.',
+      'Een basislijn door gekozen punten gaat door één meetwaarde per punt, dus ruis daar telt mee. Buiten het eerste en laatste punt loopt de lijn vlak door.',
+      'Een verschilspectrum gebruikt de twee spectra zoals ze in de figuur staan, dus na basislijn en schalen. Een kleine verschuiving in x tussen twee metingen geeft ook een piek met een dal ernaast.',
+      'De taal van het programma bepaalt de komma of punt in de figuur.',
+      'Het programma herkent geen stoffen en is niet gevalideerd voor zaakonderzoek.'],
+    sources: ['JCAMP-DX: McDonald en Wilks, Applied Spectroscopy 42 (1988) 151–162, iupac.org/wp-content/uploads/2021/08/JCAMP-DX_IR_1988.pdf', 'OMNIC .spa: indeling volgens SpectroChemPy, github.com/spectrochempy/spectrochempy', 'PerkinElmer .sp: indeling volgens specio, github.com/paris-saclay-cds/specio', 'GRAMS .spc: indeling volgens spc, github.com/rohanisaac/spc', 'Bruker OPUS: indeling volgens opusreader2, github.com/pierreroudier/opusreader2', 'Prominentie: definitie van SciPy, docs.scipy.org/doc/scipy/reference/generated/scipy.signal.peak_prominences.html'],
+  },
+  en: {
+    app: 'Spectrum figure maker', choose: 'Open spectra', startTitle: 'From measurement file to a figure in your report',
+    startText: 'Drag UV-Vis or FTIR files into this window. The spectra are overlaid in one figure, with the peaks labelled.',
+    uvTitle: 'UV-Vis', irTitle: 'FTIR', uvExample: 'Open UV-Vis example', irExample: 'Open FTIR example',
+    formats: 'Reads CSV and text, JCAMP-DX (.jdx, .dx), Thermo OMNIC (.spa), PerkinElmer (.sp), Bruker OPUS (.0) and GRAMS (.spc). From Excel, copy the columns and paste them here.',
+    privacy: 'Your files stay on your own computer. The examples are invented.',
+    opened: 'Opened: {n}', failed: '{name}: {why}', pasted: 'Pasted', more: 'Only the first {max} spectra in {name} were opened.',
+    errNoData: 'no columns of numbers found.', errComma: 'the comma separates both columns and decimals here. Export again with a semicolon or tab.', errBroken: 'the file is incomplete or damaged.',
+    errOther: 'this is not an optical spectrum but, for example, NMR or mass spectrometry.', errSpc: 'this variant of .spc cannot be read. Export as CSV.', errExcel: 'Excel files cannot be read. Copy the columns in Excel and paste them here.', errFormat: 'this file type cannot be read. Export as CSV or JCAMP-DX in the instrument software.',
+    warnHeader: '{name}: the header of the file does not match the data points. The x values come from the lines themselves.', warnCheck: '{name}: a check value in the file does not match. Compare the spectrum with the original.', warnPoints: '{name}: the file states a different number of points than it holds.',
+    noteGuess: '{name}: the file does not state the unit of the x axis. {unit} is an estimate; check it at the spectrum.',
+    noteUnitX: '{name} is not in the figure: its x axis has a different unit.', noteUnitY: '{name} is not in the figure: its y values cannot be converted to those of the other spectra. With Scaling it can be shown.',
+    noteUnknown: 'Not every file states the y unit. Choose it at the spectrum if you want to convert.',
+    note_gaps: '{name}: points with a transmittance of 0 or lower have no absorbance and were left out.', note_outside: '{name} has no data points in this range.',
+    note_base: '{name}: the baseline was not corrected. Check that the spectrum has a value at every chosen x value.', note_norm: '{name}: not scaled, because the value there is not above 0 or is missing.',
+    noteUnplaced: 'Labels that do not fit: {n}. Make the figure larger or choose fewer peaks.', noteNormT: 'Scaling only works with absorbance or a signal. Choose Absorbance under Y values.', noteRange: 'The range is not valid: From must be lower than To.', noteEmpty: 'No spectrum is visible. Click a cuvette to show its spectrum.',
+    rack: 'Spectra', shown: 'Hide {name}', hidden: 'Show {name}', name: 'Name', colour: 'Colour of {name}', earlier: 'Move {name} forward', later: 'Move {name} back', remove: 'Remove {name}', unitX: 'X unit of {name}', unitY: 'Y values of {name}',
+    'x_cm-1': 'cm⁻¹', x_nm: 'nm', x_um: 'µm', x_raman: 'cm⁻¹ (Raman)', x_: 'x: unknown', y_A: 'Absorbance', 'y_%T': 'Transmittance (%)', y_T: 'Transmittance (0–1)', 'y_%R': 'Reflectance (%)', y_R: 'Reflectance (0–1)', y_I: 'Intensity', y_: 'y: unknown',
+    'label_cm-1': 'Wavenumber (cm⁻¹)', label_nm: 'Wavelength (nm)', label_um: 'Wavelength (µm)', label_raman: 'Raman shift (cm⁻¹)', label_: 'x', labelY_A: 'Absorbance', 'labelY_%T': 'Transmittance (%)', labelY_T: 'Transmittance', 'labelY_%R': 'Reflectance (%)', labelY_R: 'Reflectance', labelY_I: 'Intensity', labelY_: 'Signal',
+    scaled: '{y}, scaled', shifted: '{y}, offset',
+    savePng: 'Save PNG', saveSvg: 'Save SVG', dpi: 'Resolution', copyFigure: 'Copy figure', saveData: 'Save spectra (CSV)', outData: 'spectra', copied: 'Copied', copyFail: 'Copying failed. Save the figure instead.', saved: 'Saved in your downloads', saveFail: 'The picture is too large. Choose 300 dpi or a smaller figure.',
+    clickPoints: 'Click in the figure at places without a band: the baseline passes through the spectrum there. Click a point to remove it.', clickHint: 'Click near a peak to add a label. Click a label to remove it.',
+    captionTitle: 'Caption', copyCaption: 'Copy caption', tableTitle: 'Peaks', spectrum: 'Spectrum', saveCsv: 'Save peaks (CSV)', removePeak: 'Remove label at {x}', outFile: 'spectrum-figure', outPeaks: 'peaks',
+    peaksTitle: 'Peak labels', auto: 'Find peaks automatically', least: 'Smallest peak', most: 'At most per spectrum', decimals: 'Decimals', vertical: 'Upright numbers', who: 'Automatic labels for', who_auto: 'Depending on number of spectra', who_all: 'Every spectrum', who_first: 'Only the first spectrum', addAt: 'Label at x', addTo: 'In spectrum', add: 'Add label', resetPeaks: 'Undo my label changes',
+    processTitle: 'Processing', base: 'Baseline', base_none: 'As measured', base_min: 'Lowest absorbance at 0', base_at: 'At 0 for one x value', base_points: 'Through points you choose', basePoints: 'Points ({unit}), separated by ;', baseShow: 'Only draw it, do not apply it yet', base_band: 'Rubber band under the spectrum', baseAt: 'At 0 for ({unit})', norm: 'Scaling', norm_none: 'None', norm_max: 'Highest peak at 1', norm_at: 'At 1 for one x value', normAt: 'At 1 for ({unit})', stack: 'Offset below each other', off: 'off',
+    diffTitle: 'Difference spectrum', diffA: 'Spectrum', diffK: 'Factor', diffB: 'Minus this spectrum', diffAdd: 'Add difference', diffAdded: 'Difference spectrum added', diffGone: '{name} was removed too, because one of its two spectra is gone.', noteDiffT: '{name} is not in the figure: a difference needs absorbance or a signal. Choose Absorbance under Y values.', noteDiffRange: '{name} is not in the figure: the two spectra do not overlap in this range.',
+    axesTitle: 'Axes', xUnit: 'X axis', yUnit: 'Y values', from: 'X from', to: 'X to', yMin: 'Y from', yMax: 'Y to', reverse: 'Highest x value on the left', xLabel: 'Text of x axis', yLabel: 'Text of y axis', asFile: 'As in the file', automatic: 'automatic',
+    lookTitle: 'Appearance', size: 'Size', size_page: 'Full text width', size_half: 'Half text width', size_slide: 'Slide', size_own: 'Own size', width: 'Width (mm)', height: 'Height (mm)', font: 'Text (pt)', names: 'Names', names_auto: 'Automatic', names_above: 'Above the figure', names_end: 'Beside the lines', names_none: 'None', line: 'Line (pt)', dash: 'Also a dash pattern per spectrum', grid: 'Grid lines', box: 'Frame all round',
+    cap_one: 'Spectrum of {names}.', cap_more: 'Spectra of {names}.', and: 'and', cap_converted: 'Transmittance and absorbance were converted into each other (A = −log₁₀ T).',
+    cap_min: 'The lowest absorbance was set to 0.', cap_minT: 'The highest value was set to {full}.', cap_at: 'The absorbance at {x} was set to 0.', cap_atT: 'The value at {x} was set to {full}.', cap_atI: 'The value at {x} was set to 0.', cap_minI: 'The lowest value was set to 0.', cap_band: 'The baseline was corrected with a rubber band (convex hull) over the range shown.',
+    cap_points: 'The baseline was corrected with straight lines through the spectrum at {xs}.', cap_show: 'The dotted line is the chosen baseline; it has not been applied yet.', cap_diff: '{name} is a difference spectrum.', cap_diffNamed: '{name} is the difference spectrum {formula}.', cap_between: 'Where the data points do not coincide, linear interpolation was used.', cap_before: 'The processing steps named were done before subtraction.', cap_zero: 'The thin grey line is zero for the difference.',
+    cap_max: 'Each spectrum was scaled to its highest value.', cap_normAt: 'Each spectrum was scaled to its value at {x}.', cap_except: 'This does not apply to {names}.', cap_stack: 'The spectra are offset vertically for clarity.', cap_peaks: 'Numbers give the peak positions in {unit}.',
+    sourcesTitle: 'Sources',
+    limits: ['A peak label sits on a data point. Nothing is estimated between data points, so the step size of your measurement sets the accuracy.',
+      'Smallest peak is the prominence: how far a peak stands out above the higher of the two valleys beside it, as a share of the height of the spectrum. Noise can get a label too.',
+      'The program does not find a peak that is a shoulder on another peak. Click it to add a label.',
+      'Baseline correction and scaling change peak heights. Use the measured absorbance for concentrations. The caption names every processing step.',
+      'With transmittance, a baseline is divided out instead of subtracted.',
+      'A baseline through chosen points uses one measured value per point, so noise there counts. Outside the first and last point the line stays level.',
+      'A difference spectrum uses the two spectra as they are in the figure, so after baseline and scaling. A small shift in x between two measurements also gives a peak with a dip beside it.',
+      'The language of the program sets the decimal comma or point in the figure.',
+      'The program does not identify substances and is not validated for casework.'],
+    sources: ['JCAMP-DX: McDonald and Wilks, Applied Spectroscopy 42 (1988) 151–162, iupac.org/wp-content/uploads/2021/08/JCAMP-DX_IR_1988.pdf', 'OMNIC .spa: layout as in SpectroChemPy, github.com/spectrochempy/spectrochempy', 'PerkinElmer .sp: layout as in specio, github.com/paris-saclay-cds/specio', 'GRAMS .spc: layout as in spc, github.com/rohanisaac/spc', 'Bruker OPUS: layout as in opusreader2, github.com/pierreroudier/opusreader2', 'Prominence: definition of SciPy, docs.scipy.org/doc/scipy/reference/generated/scipy.signal.peak_prominences.html'],
+  },
+};
+</script>
+<script>
+'use strict';
+// The screen. kit.js supplies $, el, t, num, download, onFiles, seal, recall, remember and start.
+const COLOURS = ['#0067a5', '#bd4510', '#222222', '#8a3fa0', '#0f7c86', '#8f6400', '#b3246b', '#1b7a4b'];
+const DASHES = ['', '7 2.5', '1.6 2', '8 2 1.6 2', '4 1.6', '12 3', '1.6 4', '8 2 1.6 2 1.6 2'];
+const SIZES = { page: [160, 95, 9, 1.2], half: [80, 65, 8, 1], slide: [254, 135, 18, 2.2] };
+let list = [], nextId = 1, messages = [], said = null, shown = null; // shown: what is in the figure now
+const opt = { xUnit: null, yUnit: 'auto', from: null, to: null, yMin: null, yMax: null, reverse: null, xLabel: '', yLabel: '', base: 'none', baseAt: null, basePoints: [], baseShow: false, norm: 'none', normAt: null, stack: 0,
+  who: 'auto', auto: true, least: 45, most: 10, decimals: 0, vertical: null, size: 'page', w: 160, h: 95, font: 9, names: 'auto', line: 1.2, dash: null, grid: false, box: false, dpi: 300,
+  ...recall('look', {}) };
+
+// ---------- opening ----------
+function addToRack(s) {
+  const k = [...COLOURS.keys(), ...list.map((_, i) => i + 8)].find((i) => !list.some((q) => q.style === i)) ?? list.length;
+  list.push({ ...s, id: nextId++, style: k, colour: COLOURS[k % 8], dash: DASHES[(k + Math.floor(k / 8)) % 8], hidden: false, added: [], removed: [], fileX: s.xUnit });
+}
+function put({ spectra, extra }, name) {
+  for (const s of spectra) {
+    addToRack(s);
+    if (s.warn) messages.push([s.warn, { name: s.name }]);
+  }
+  if (extra) messages.push(['more', { name, max: Read.MAX }]);
+}
+function tryOpen(name, read) {
+  try { put(read(), name); return true; } catch (e) { if (!(e instanceof Read.ReadError)) throw e; messages.push(['failed', { name, why: e.message }]); return false; }
+}
+async function open(files) {
+  messages = [];
+  let n = 0;
+  for (const file of files) { const bytes = await file.arrayBuffer(); if (tryOpen(file.name, () => Read.file(file.name, bytes))) n++; }
+  said = ['opened', { n }];
+  render();
+}
+onFiles(open);
+document.addEventListener('paste', (e) => {
+  if (e.target.closest?.('input, textarea')) return;
+  const s = e.clipboardData.getData('text/plain');
+  if (!s.trim()) return;
+  e.preventDefault();
+  seal();
+  messages = [];
+  if (tryOpen(t('pasted'), () => Read.paste(t('pasted'), s))) said = ['opened', { n: 1 }];
+  render();
+});
+const example = (x) => { messages = []; tryOpen(x.name, () => Read.paste(x.name, x.text)); render(); };
+$('example').onclick = () => example(Example.uv);
+$('example2').onclick = () => example(Example.ir);
+
+// ---------- difference spectra ----------
+// A difference is a place in the rack with diff: { a, b, k }, the numbers of two spectra and a factor. It holds no
+// values of its own: prepare() calculates them from both spectra as they are in the figure, so it always keeps up.
+const measured = () => list.filter((s) => !s.diff), byId = (id) => list.find((s) => s.id === id);
+const formula = (d) => `${byId(d.a).name} − ${d.k === 1 ? '' : `${plain(d.k, 6)} × `}${byId(d.b).name}`;
+const partsOf = (s) => (s.diff ? [byId(s.diff.a), byId(s.diff.b)] : [s]);
+const nameDifferences = () => { for (const s of list) if (s.diff && s.ownName === undefined) s.name = formula(s.diff); };
+const factor = (e) => { const v = Kit.number(e.value), ok = v !== null && v > 0; if (ok) e.removeAttribute('aria-invalid'); else e.setAttribute('aria-invalid', 'true'); return ok ? v : null; };
+$('diffAdd').onclick = () => {
+  const k = factor($('diffK')), a = Number($('diffA').value), b = Number($('diffB').value);
+  $('diffB').toggleAttribute('aria-invalid', a === b);
+  if (a === b) $('diffB').setAttribute('aria-invalid', 'true');
+  if (k === null || a === b) return;
+  if (shown.down && Calc.canY(byId(a).yUnit, 'A')) { opt.yUnit = 'A'; opt.yMin = opt.yMax = null; } // differences only make sense in absorbance
+  addToRack({ diff: { a, b, k }, name: '' });
+  said = ['diffAdded', {}];
+  render();
+};
+function removeSpectrum(s) {
+  const gone = list.filter((q) => q.diff && (q.diff.a === s.id || q.diff.b === s.id));
+  for (const q of gone) messages.push(['diffGone', { name: q.name }]);
+  list = list.filter((q) => q !== s && !gone.includes(q));
+  render();
+}
+
+// ---------- from spectra to figure ----------
+function prepare() {
+  nameDifferences();
+  const notes = [...messages.map(([k, v]) => t(k, v.why ? { ...v, why: t(v.why) } : v))], visible = list.filter((s) => !s.hidden);
+  for (const s of list) if (s.guessed) notes.push(t('noteGuess', { name: s.name, unit: t('x_' + s.xUnit) }));
+  if (!visible.length) return { notes: [...notes, t('noteEmpty')] };
+  const first = partsOf(visible[0])[0];
+  const xUnit = opt.xUnit && Calc.canX(first.xUnit, opt.xUnit) ? opt.xUnit : first.xUnit;
+  const yUnit = opt.yUnit !== 'auto' && Calc.canY(first.yUnit, opt.yUnit) ? opt.yUnit : first.yUnit;
+  const down = Calc.isDown(yUnit), scale = opt.norm !== 'none' && !down;
+  if (opt.norm !== 'none' && down) notes.push(t('noteNormT'));
+  const used = visible.filter((s) => {
+    const parts = partsOf(s);
+    if (s.diff && down) { notes.push(t('noteDiffT', { name: s.name })); return false; }
+    if (parts.some((q) => !Calc.canX(q.xUnit, xUnit))) { notes.push(t('noteUnitX', { name: s.name })); return false; }
+    if (parts.some((q) => !Calc.canY(q.yUnit, yUnit) && !(scale && !Calc.isDown(q.yUnit)))) { notes.push(t('noteUnitY', { name: s.name })); return false; }
+    return true;
+  });
+  const ends = used.flatMap(partsOf).flatMap((s) => [s.x.find((v) => v > 0 || s.xUnit === xUnit), s.x[s.x.length - 1]].map((v) => Calc.convertX(v, s.xUnit, xUnit)));
+  const full = [Math.min(...ends), Math.max(...ends)];
+  let from = opt.from ?? full[0], to = opt.to ?? full[1];
+  if (!(to > from)) { notes.push(t('noteRange')); [from, to] = full; }
+  const curves = [], few = used.length <= 2 || opt.stack > 0; // labels at every one of many overlapping lines are unreadable
+  const everyone = opt.who === 'all' || (opt.who === 'auto' && few);
+  const ready = new Map(), one = (s) => {
+    if (!ready.has(s)) {
+      const p = Calc.process(s, { ...opt, xUnit, yUnit: Calc.canY(s.yUnit, yUnit) ? yUnit : s.yUnit, from, to });
+      for (const k of p.problems) notes.push(t('note_' + k, { name: s.name }));
+      ready.set(s, p);
+    }
+    return ready.get(s);
+  };
+  for (const s of used) {
+    const p = s.diff ? Calc.difference(...partsOf(s).map(one), s.diff.k) : one(s);
+    if (s.diff && !p.x.length) notes.push(t('noteDiffRange', { name: s.name }));
+    if (p.x.length) curves.push({ ...p, s, diff: !!s.diff, marks: opt.base === 'points' ? opt.basePoints : [], name: s.name, colour: s.colour, peaks: Calc.choose(p, { down, both: !!s.diff, auto: opt.auto && (everyone || !curves.length || (opt.who === 'auto' && !!s.diff)), least: least(), most: opt.most, added: s.added, removed: s.removed }) });
+  }
+  if (!curves.length) return { notes };
+  const spectral = xUnit === 'nm' || xUnit === 'um', stacked = opt.stack > 0 && curves.length > 1;
+  const names = opt.names !== 'auto' ? opt.names : curves.length < 2 ? 'none' : stacked ? 'end' : 'above';
+  // Dashes would hide the narrow bands of an infrared spectrum, so they start off there.
+  const dash = opt.dash ?? (spectral && !stacked && curves.length > 1), vertical = opt.vertical ?? !spectral, reverse = opt.reverse ?? xUnit === 'cm-1';
+  curves.forEach((c) => { c.dash = dash ? c.s.dash : ''; c.width = opt.line; });
+  let yLabel = t('labelY_' + yUnit);
+  if (scale) yLabel = t('scaled', { y: yLabel });
+  const flatY = yLabel;
+  if (stacked) yLabel = t('shifted', { y: yLabel });
+  const draw = { w: opt.w, h: opt.h, font: opt.font, from, to, yMin: opt.yMin, yMax: opt.yMax !== null && opt.yMin !== null && opt.yMax <= opt.yMin ? null : opt.yMax, reverse, down, stack: stacked ? opt.stack / 100 : 0, showY: true, names, vertical, decimals: opt.decimals,
+    grid: opt.grid, box: opt.box, comma: lang === 'nl', xLabel: opt.xLabel || (xUnit ? t('label_' + xUnit) : first.rawX || t('label_')), yLabel: opt.yLabel || (yUnit || !first.rawY || scale || stacked ? yLabel : first.rawY), measure };
+  const fig = Figure.draw(curves, draw);
+  if (fig.unplaced) notes.push(t('noteUnplaced', { n: fig.unplaced }));
+  if (opt.yUnit !== 'auto' && used.flatMap(partsOf).some((s) => !s.yUnit)) notes.push(t('noteUnknown'));
+  return { notes, fig, curves, xUnit, yUnit, down, scale, stacked, names, dash, vertical, reverse, first, from, to, autoX: draw.xLabel, autoY: draw.yLabel, flatY, full, converted: used.flatMap(partsOf).some((s) => s.yUnit !== yUnit && Calc.canY(s.yUnit, yUnit)) };
+}
+const least = () => 0.002 * 250 ** (opt.least / 100); // slider 0..100 becomes 0.2 % .. 50 %
+const pen = document.createElement('canvas').getContext('2d');
+function measure(s, size) { pen.font = `100px Arial, Helvetica, "Liberation Sans", sans-serif`; return pen.measureText(s).width * size / 100; }
+// Positions get no separator for thousands: 1.032 would look like a decimal number.
+const plain = (v, digits) => String(Number(v.toFixed(digits))).replace('.', lang === 'nl' ? ',' : '.');
+const xText = (v) => plain(v, opt.decimals);
+const round = (v) => Number(v.toPrecision(4));
+
+function caption(r) {
+  const names = r.curves.map((c) => c.name), last = names.pop(), unit = r.xUnit ? t('x_' + r.xUnit) : '';
+  const at = (v) => `${plain(v, 2)} ${unit}`.trim(), out = [t(names.length ? 'cap_more' : 'cap_one', { names: names.length ? `${names.join(', ')} ${t('and')} ${last}` : last })];
+  if (r.converted) out.push(t('cap_converted'));
+  // Name the spectra that a step could not be done for; leave the step out if it failed everywhere.
+  const step = (problem, text) => { const not = r.curves.filter((c) => c.problems.includes(problem)).map((c) => c.name); if (not.length < r.curves.length) out.push(not.length ? `${text} ${t('cap_except', { names: not.join(', ') })}` : text); };
+  const kind = r.down ? 'T' : r.yUnit === 'A' ? '' : 'I', full = Calc.full(r.yUnit || 'T') === 100 ? '100%' : '1';
+  const drawn = opt.baseShow && r.curves.some((c) => c.line), pts = [...opt.basePoints].sort((a, b) => a - b).map((v) => plain(v, 3));
+  if (drawn) out.push(t('cap_show'));
+  else if (opt.base === 'points' && pts.length) step('base', t('cap_points', { xs: `${pts.join('; ')} ${unit}`.trim() }));
+  else if (opt.base === 'min') step('base', t('cap_min' + kind, { full }));
+  else if (opt.base === 'at') step('base', t('cap_at' + kind, { x: at(opt.baseAt ?? 0), full }));
+  else if (opt.base === 'band') step('base', t('cap_band'));
+  if (r.scale) step('norm', opt.norm === 'max' ? t('cap_max') : t('cap_normAt', { x: at(opt.normAt ?? 0) }));
+  const diffs = r.curves.filter((c) => c.diff);
+  for (const c of diffs) out.push(c.s.ownName === undefined ? t('cap_diff', { name: c.name }) : t('cap_diffNamed', { name: c.name, formula: formula(c.s.diff) }));
+  if (diffs.length) {
+    if (diffs.some((c) => c.between)) out.push(t('cap_between'));
+    if (out.length > 1 + diffs.length && (r.scale || (!drawn && opt.base !== 'none'))) out.push(t('cap_before'));
+    out.push(t('cap_zero'));
+  }
+  if (r.stacked) out.push(t('cap_stack'));
+  if (r.curves.some((c) => c.peaks.length) && unit) out.push(t('cap_peaks', { unit }));
+  return out.join(' ');
+}
+
+// ---------- screen ----------
+function options(id, keys, prefix, value) { $(id).replaceChildren(...keys.map((k) => el('option', { value: k }, t(prefix + k)))); $(id).value = value; }
+function field(id, value, auto) { if (document.activeElement !== $(id)) $(id).value = value === null ? '' : String(value).replace('.', lang === 'nl' ? ',' : '.'); $(id).placeholder = auto; }
+function select(label, keys, prefix, value, onchange) {
+  const e = el('select', { ariaLabel: label, title: label, onchange: () => onchange(e.value) }, ...keys.map((k) => el('option', { value: k }, t(prefix + k))));
+  e.value = value;
+  return e;
+}
+function cuvette(s, i) {
+  const vars = { name: s.name }, small = (key, sign, onclick, disabled = false) => el('button', { type: 'button', className: 'mini', ariaLabel: t(key, vars), title: t(key, vars), onclick, disabled }, sign);
+  const glass = el('button', { type: 'button', className: 'glass', ariaPressed: String(!s.hidden), ariaLabel: t(s.hidden ? 'hidden' : 'shown', vars), title: t(s.hidden ? 'hidden' : 'shown', vars), onclick: () => { s.hidden = !s.hidden; render(`#s${s.id} .glass`); } }, el('span', { className: 'liquid' }));
+  glass.style.setProperty('--dye', s.colour);
+  const colour = el('input', { type: 'color', value: s.colour, ariaLabel: t('colour', vars), title: t('colour', vars), oninput: () => { s.colour = colour.value; glass.style.setProperty('--dye', s.colour); drawFigure(); } });
+  const name = el('input', { type: 'text', className: 'name', value: s.name, ariaLabel: t('name'), maxLength: 80, oninput: () => { s.name = name.value; if (s.diff) s.ownName = name.value.trim() || undefined; drawFigure(); }, onchange: () => render() });
+  const move = (d) => { list.splice(i, 1); list.splice(i + d, 0, s); render(`#s${s.id} .mini:not(:disabled)`); };
+  const times = s.diff && el('input', { type: 'text', inputMode: 'decimal', value: plain(s.diff.k, 6), onchange: () => { const k = factor(times); if (k !== null) { s.diff.k = k; render(`#s${s.id} .factor input`); } } });
+  const li = el('li', { id: `s${s.id}`, className: s.hidden ? 'empty' : '' }, glass, el('div', { className: 'about' }, name,
+    s.diff ? el('label', { className: 'factor' }, el('span', {}, t('diffK')), times) : el('div', { className: 'units' }, select(t('unitY', vars), ['A', '%T', 'T', '%R', 'R', 'I', ''], 'y_', s.yUnit, (v) => { s.yUnit = v; render(); }),
+      ...(s.guessed || !s.fileX ? [select(t('unitX', vars), ['nm', 'cm-1', 'um', 'raman', ''], 'x_', s.xUnit, (v) => { s.xUnit = v; s.guessed = false; opt.from = opt.to = null; render(); })] : [])),
+    el('div', { className: 'acts' }, colour, small('earlier', '◀', () => move(-1), i === 0), small('later', '▶', () => move(1), i === list.length - 1), small('remove', '✕', () => removeSpectrum(s)))));
+  return li;
+}
+
+function render(focus) { // called at the start, after a change of language and after every change in the list
+  const any = list.length > 0;
+  $('start').hidden = any;
+  $('work').hidden = !any;
+  document.body.classList.toggle('working', any);
+  $('clear').disabled = !any && !messages.length;
+  document.querySelectorAll('[data-label]').forEach((e) => { e.ariaLabel = t(e.dataset.label); });
+  $('status').textContent = any ? (said ? t(...said) : '') : messages.map(([k, v]) => t(k, v.why ? { ...v, why: t(v.why) } : v)).join(' ');
+  $('sources').replaceChildren(...TEXT[lang].sources.map((x) => { const [, a, u] = /^(.*, )(\S+)$/.exec(x); return el('li', {}, a, el('a', { href: 'https://' + u, target: '_blank', rel: 'noreferrer' }, u)); }));
+  if (!any) return;
+  nameDifferences();
+  $('rack').replaceChildren(...list.map(cuvette));
+  drawFigure();
+  if (focus) document.querySelector(focus)?.focus();
+}
+function drawFigure() {
+  const r = shown = prepare(), ok = !!r.fig;
+  $('notes').replaceChildren(...[...new Set(r.notes)].map((n) => el('li', {}, n)));
+  $('sheet').innerHTML = ok ? r.fig.svg : ''; // Figure.draw escapes every name and label
+  for (const id of ['png', 'svg', 'copy', 'copyCaption', 'add', 'data']) $(id).disabled = !ok;
+  $('caption').textContent = ok ? caption(r) : '';
+  $('sheet').style.maxWidth = `${Math.min(1100, opt.w * 5.6)}px`;
+
+  // settings
+  options('base', ['none', 'min', 'at', 'points', 'band'], 'base_', opt.base);
+  options('who', ['auto', 'all', 'first'], 'who_', opt.who);
+  $('whoBox').hidden = !ok || r.curves.length < 2;
+  options('norm', ['none', 'max', 'at'], 'norm_', opt.norm);
+  options('names', ['auto', 'above', 'end', 'none'], 'names_', opt.names);
+  options('size', ['page', 'half', 'slide', 'own'], 'size_', opt.size);
+  const unit = r.xUnit ? t('x_' + r.xUnit) : 'x', digits = r.xUnit === 'um' ? 2 : 0;
+  const xs = ok ? ['nm', 'cm-1', 'um'].filter((u) => Calc.canX(r.first.xUnit, u)) : [], ys = ok ? ['A', '%T', 'T', '%R', 'R'].filter((u) => r.first.yUnit !== u && Calc.canY(r.first.yUnit, u)) : [];
+  options('xUnit', xs.length ? xs : [r.xUnit ?? ''], 'x_', r.xUnit ?? '');
+  $('yUnit').replaceChildren(el('option', { value: 'auto' }, ok && r.first.yUnit ? t('y_' + r.first.yUnit) : t('asFile')), ...ys.map((u) => el('option', { value: u }, t('y_' + u))));
+  $('yUnit').value = ys.includes(opt.yUnit) ? opt.yUnit : 'auto';
+  $('baseAtLabel').textContent = t('baseAt', { unit }); $('normAtLabel').textContent = t('normAt', { unit });
+  $('baseAtBox').hidden = opt.base !== 'at'; $('normAtBox').hidden = opt.norm !== 'at';
+  $('basePointsLabel').textContent = t('basePoints', { unit }); $('basePointsBox').hidden = opt.base !== 'points'; $('baseShowBox').hidden = opt.base === 'none';
+  if (document.activeElement !== $('basePoints')) $('basePoints').value = opt.basePoints.map((v) => plain(v, 3)).join('; ');
+  $('baseShow').checked = opt.baseShow;
+  $('clickHint').textContent = t(placing() ? 'clickPoints' : 'clickHint');
+  const sources = measured();
+  $('diffSet').hidden = sources.length < 2;
+  for (const [id, n] of [['diffA', 0], ['diffB', 1]]) { const was = $(id).value; $(id).replaceChildren(...sources.map((s) => el('option', { value: s.id }, s.name))); $(id).value = sources.some((s) => String(s.id) === was) ? was : sources[n]?.id ?? ''; }
+  field('baseAt', opt.baseAt, ''); field('normAt', opt.normAt, '');
+  field('from', opt.from, ok ? plain(r.full[0], digits) : ''); field('to', opt.to, ok ? plain(r.full[1], digits) : '');
+  field('yMin', opt.yMin, t('automatic')); field('yMax', opt.yMax, t('automatic'));
+  for (const id of ['xLabel', 'yLabel']) { if (document.activeElement !== $(id)) $(id).value = opt[id]; $(id).placeholder = ok ? r[id === 'xLabel' ? 'autoX' : 'autoY'] : ''; }
+  for (const id of ['w', 'h', 'font', 'line', 'most']) if (document.activeElement !== $(id)) $(id).value = opt[id];
+  for (const id of ['least', 'stack', 'decimals', 'dpi']) $(id).value = opt[id];
+  for (const id of ['auto', 'grid', 'box']) $(id).checked = opt[id];
+  for (const id of ['dash', 'vertical', 'reverse']) $(id).checked = opt[id] ?? r[id] ?? false;
+  $('leastOut').textContent = `${num(least() * 100, 1)}%`;
+  $('stackOut').textContent = opt.stack ? `${opt.stack}%` : t('off');
+  $('least').disabled = $('most').disabled = !opt.auto;
+  $('stack').disabled = !ok || r.curves.length < 2;
+  $('resetPeaks').hidden = !list.some((s) => s.added.length || s.removed.length);
+  const to = $('addTo').value;
+  $('addTo').replaceChildren(...(ok ? r.curves : []).map((c) => el('option', { value: c.s.id }, c.name)));
+  if (ok && r.curves.some((c) => String(c.s.id) === to)) $('addTo').value = to;
+  $('addToBox').hidden = !ok || r.curves.length < 2;
+
+  // table
+  const rows = ok ? r.curves.flatMap((c) => (r.reverse ? [...c.peaks].reverse() : c.peaks).map((i) => ({ c, i }))) : [];
+  $('peakBox').hidden = !rows.length;
+  $('headX').textContent = ok ? r.autoX : ''; $('headY').textContent = ok ? r.autoY : '';
+  $('peakRows').replaceChildren(...rows.map(({ c, i }) => { const label = t('removePeak', { x: xText(c.x[i]) }); return el('tr', {}, el('th', { scope: 'row' }, c.name), el('td', { className: 'n' }, xText(c.x[i])), el('td', { className: 'n' }, plain(round(c.y[i]), 6)),
+    el('td', {}, el('button', { type: 'button', className: 'mini', ariaLabel: label, title: label, onclick: () => { unlabel(c, i); drawFigure(); } }, '✕'))); }));
+}
+
+// ---------- peaks by hand ----------
+const near = (a, b) => Math.abs(a - b) <= 3;
+function unlabel(c, i) { const at = c.index[i]; c.s.added = c.s.added.filter((q) => !near(q, at)); c.s.removed.push(at); }
+function label(c, x, reach) {
+  const down = c.diff ? (Calc.valueAt(c.x, c.y, Math.min(c.x[c.x.length - 1], Math.max(c.x[0], x))) ?? 0) < 0 : shown.down;
+  const i = Calc.snap(c, x, reach, down), at = c.index[i];
+  c.s.removed = c.s.removed.filter((q) => !near(q, at));
+  if (!c.peaks.some((p) => near(c.index[p], at))) c.s.added.push(at);
+}
+// While the baseline is only drawn, a click sets or removes one of its points instead of a peak label.
+const placing = () => opt.base === 'points' && opt.baseShow;
+function placePoint(fig, X) {
+  const near6 = opt.basePoints.find((q) => Math.abs(fig.toX(q) - X) <= 6);
+  if (near6 !== undefined) opt.basePoints = opt.basePoints.filter((q) => q !== near6);
+  else opt.basePoints = [...opt.basePoints, Number(fig.fromX(X).toFixed(Math.max(0, 2 - Math.floor(Math.log10(shown.to - shown.from)))))].sort((a, b) => a - b);
+}
+$('sheet').onclick = (e) => {
+  const { fig, curves } = shown ?? {}, box = $('sheet').firstElementChild?.getBoundingClientRect();
+  if (!fig || !box) return;
+  const X = (e.clientX - box.left) / box.width * fig.W, Y = (e.clientY - box.top) / box.height * fig.H, m = 2;
+  const inside = X >= fig.plot.left && X <= fig.plot.right && Y >= fig.plot.top && Y <= fig.plot.bottom;
+  if (placing()) { if (inside) placePoint(fig, X); return drawFigure(); }
+  const hit = fig.hits.find(({ box: b }) => X > b[0] - m && X < b[2] + m && Y > b[1] - m && Y < b[3] + m);
+  if (hit) { unlabel(curves[hit.k], hit.i); return drawFigure(); }
+  if (!inside) return;
+  // The nearest spectrum, measured from the click to its line.
+  let best = null;
+  curves.forEach((c, k) => c.x.forEach((x, i) => { if (fig.Y[k][i] === null) return; const dx = fig.toX(x) - X; if (Math.abs(dx) > 25) return; const d = Math.hypot(dx, fig.toY(fig.Y[k][i]) - Y); if (!best || d < best.d) best = { d, c }; }));
+  if (!best || best.d > 40) return;
+  label(best.c, fig.fromX(X), Math.abs(fig.fromX(X + 6) - fig.fromX(X)));
+  drawFigure();
+};
+$('add').onclick = () => {
+  const x = Kit.number($('addAt').value), c = shown.curves?.find((q) => String(q.s.id) === $('addTo').value);
+  if (x === null || !c || x < shown.from || x > shown.to) { $('addAt').setAttribute('aria-invalid', 'true'); return; }
+  $('addAt').removeAttribute('aria-invalid');
+  label(c, x, (shown.to - shown.from) * 0.006);
+  $('addAt').value = '';
+  drawFigure();
+};
+$('addAt').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('add').click(); } };
+$('resetPeaks').onclick = () => { for (const s of list) { s.added = []; s.removed = []; } drawFigure(); };
+
+// ---------- settings ----------
+$('settings').onsubmit = (e) => e.preventDefault();
+const keep = () => { const { size, w, h, font, line, dpi } = opt; remember('look', { size, w, h, font, line, dpi }); };
+function on(id, set, event = 'oninput') { $(id)[event] = () => { set($(id)); drawFigure(); }; }
+for (const id of ['from', 'to', 'yMin', 'yMax', 'baseAt', 'normAt']) on(id, (e) => {
+  const v = Kit.number(e.value), bad = e.value.trim() !== '' && v === null;
+  if (bad) e.setAttribute('aria-invalid', 'true'); else e.removeAttribute('aria-invalid');
+  if (!bad) opt[id] = v;
+}, 'onchange');
+$('basePoints').onchange = () => {
+  const e = $('basePoints'), v = e.value.split(/,?\s+|;/).filter((s) => s.trim()).map(Kit.number), bad = v.includes(null);
+  if (bad) e.setAttribute('aria-invalid', 'true'); else { e.removeAttribute('aria-invalid'); opt.basePoints = [...new Set(v)].sort((a, b) => a - b); }
+  drawFigure();
+};
+for (const id of ['auto', 'baseShow', 'grid', 'box', 'dash', 'vertical', 'reverse']) on(id, (e) => { opt[id] = e.checked; });
+for (const id of ['base', 'norm', 'names', 'who', 'yUnit']) on(id, (e) => { opt[id] = e.value; if (id === 'yUnit') opt.yMin = opt.yMax = null; if (id === 'base') opt.baseShow = e.value === 'points' && !opt.basePoints.length; });
+on('xUnit', (e) => { opt.xUnit = e.value; opt.from = opt.to = opt.baseAt = opt.normAt = opt.reverse = null; opt.basePoints = []; });
+for (const id of ['least', 'stack', 'decimals']) on(id, (e) => { opt[id] = Number(e.value); });
+for (const id of ['xLabel', 'yLabel']) on(id, (e) => { opt[id] = e.value.trim(); });
+for (const id of ['w', 'h', 'font', 'line', 'most']) on(id, (e) => {
+  const v = Kit.number(e.value);
+  if (v === null || v < Number(e.min) || v > Number(e.max)) { e.setAttribute('aria-invalid', 'true'); return; }
+  e.removeAttribute('aria-invalid');
+  opt[id] = id === 'most' ? Math.round(v) : v;
+  if (['w', 'h', 'font'].includes(id)) { opt.size = 'own'; keep(); }
+});
+on('size', (e) => { opt.size = e.value; if (SIZES[e.value]) [opt.w, opt.h, opt.font, opt.line] = SIZES[e.value]; for (const id of ['w', 'h', 'font', 'line']) $(id).removeAttribute('aria-invalid'); keep(); });
+$('dpi').onchange = () => { opt.dpi = Number($('dpi').value); keep(); };
+
+// ---------- saving ----------
+const tell = (key) => { $('done').textContent = t(key); clearTimeout(tell.timer); tell.timer = setTimeout(() => { $('done').textContent = ''; }, 6000); };
+async function png() {
+  const { svg, W, H } = shown.fig, k = opt.dpi / 72, image = new Image();
+  image.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    await image.decode();
+    const c = el('canvas', { width: Math.round(W * k), height: Math.round(H * k) });
+    c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
+    const blob = await new Promise((done) => c.toBlob(done, 'image/png'));
+    if (!blob) throw new Error('too large');
+    return new Blob([Figure.withDpi(new Uint8Array(await blob.arrayBuffer()), opt.dpi)], { type: 'image/png' });
+  } finally { URL.revokeObjectURL(image.src); }
+}
+$('png').onclick = async () => { try { download(`${t('outFile')}.png`, await png(), 'image/png'); tell('saved'); } catch { tell('saveFail'); } };
+$('svg').onclick = () => { download(`${t('outFile')}.svg`, shown.fig.svg, 'image/svg+xml'); tell('saved'); };
+$('copy').onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]); tell('copied'); } catch { tell('copyFail'); } };
+$('copyCaption').onclick = async () => { try { await navigator.clipboard.writeText($('caption').textContent); tell('copied'); } catch { tell('copyFail'); } };
+$('csv').onclick = () => { download(`${t('outPeaks')}.csv`, Kit.toCsv([[t('spectrum'), shown.autoX, shown.autoY], ...shown.curves.flatMap((c) => c.peaks.map((i) => [c.name, round8(c.x[i]), round8(c.y[i])]))], lang)); tell('saved'); };
+// The values in the figure, without the vertical offset. The same layout as a Cary export, so it can be opened here again.
+$('data').onclick = () => {
+  const c = shown.curves, head = [c.flatMap((q) => [q.name, '']), c.flatMap(() => [t('label_' + shown.xUnit), shown.flatY])];
+  const rows = Array.from({ length: Math.max(...c.map((q) => q.x.length)) }, (_, i) => c.flatMap((q) => (i < q.x.length ? [round8(q.x[i]), q.y[i] === null ? null : round8(q.y[i])] : [null, null])));
+  download(`${t('outData')}.csv`, Kit.toCsv([...head, ...rows], lang));
+  tell('saved');
+};
+const round8 = (v) => Number(v.toPrecision(8));
+start();
+</script>
+</body>
+</html>
