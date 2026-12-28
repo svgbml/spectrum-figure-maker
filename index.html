@@ -48,11 +48,12 @@
       <label><span class="sr" data-t="dpi"></span><select id="dpi"><option value="300">300 dpi</option><option value="600">600 dpi</option></select></label>
       <button type="button" id="svg" data-t="saveSvg"></button>
       <button type="button" id="copy" data-t="copyFigure"></button>
+      <button type="button" id="data" data-t="saveData"></button>
       <span id="done" role="status"></span>
     </div>
     <ul id="notes" role="status"></ul>
     <div id="sheet"></div>
-    <p class="dim" data-t="clickHint"></p>
+    <p class="dim" id="clickHint"></p>
     <div class="caption">
       <h2 data-t="captionTitle"></h2>
       <p id="caption"></p>
@@ -86,9 +87,20 @@
       <legend data-t="processTitle"></legend>
       <label><span data-t="base"></span><select id="base"></select></label>
       <label id="baseAtBox"><span id="baseAtLabel"></span><input type="text" inputmode="decimal" id="baseAt"></label>
+      <label id="basePointsBox"><span id="basePointsLabel"></span><input type="text" id="basePoints" placeholder="350; 620"></label>
+      <label class="check" id="baseShowBox"><input type="checkbox" id="baseShow"><span data-t="baseShow"></span></label>
       <label><span data-t="norm"></span><select id="norm"></select></label>
       <label id="normAtBox"><span id="normAtLabel"></span><input type="text" inputmode="decimal" id="normAt"></label>
       <label class="slide"><span><span data-t="stack"></span> <output id="stackOut"></output></span><input type="range" id="stack" min="0" max="150" step="5"></label>
+    </fieldset>
+    <fieldset id="diffSet">
+      <legend data-t="diffTitle"></legend>
+      <label><span data-t="diffA"></span><select id="diffA"></select></label>
+      <div class="minus">
+        <label><span data-t="diffK"></span><input type="text" inputmode="decimal" id="diffK" value="1"></label>
+        <label><span data-t="diffB"></span><select id="diffB"></select></label>
+      </div>
+      <button type="button" id="diffAdd" data-t="diffAdd"></button>
     </fieldset>
     <fieldset>
       <legend data-t="axesTitle"></legend>

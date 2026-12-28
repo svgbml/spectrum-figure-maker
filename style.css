@@ -65,6 +65,8 @@ input[type=checkbox] { width:1.1rem; height:1.1rem; accent-color:var(--violet); 
 .name { width:100%; font-weight:600 }
 .units { display:flex; gap:.3rem }
 .units select { flex:1 1 0; min-width:0 }
+.factor { display:flex; gap:.45rem; align-items:center; color:var(--dim); font-size:.92rem }
+.factor input { width:5rem }
 .acts { display:flex; gap:.3rem }
 .acts input { width:34px; height:30px; padding:2px; border:1px solid var(--edge); border-radius:3px; background:var(--raised); cursor:pointer }
 .mini { min-width:30px; font-size:.85rem; line-height:1 }
@@ -97,6 +99,7 @@ legend { font-size:1.1rem; font-weight:600; padding:0 0 .35rem }
 input[type=range] { accent-color:var(--violet) }
 .two { display:grid; grid-template-columns:1fr 1fr; gap:.55rem }
 .three { display:grid; grid-template-columns:1fr 1fr 1fr; gap:.55rem }
+.minus { display:grid; grid-template-columns:4.5rem minmax(0,1fr); gap:.55rem }
 .addPeak { display:grid; grid-template-columns:1fr 1fr; gap:.55rem; align-items:end }
 #addToBox { grid-column:1/-1; order:-1 }
 

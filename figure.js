@@ -30,6 +30,7 @@ const Figure = (() => {
     const span = Math.max(...curves.map((c) => { const v = c.y.filter((q) => q !== null); return v.reduce((a, b) => Math.max(a, b)) - v.reduce((a, b) => Math.min(a, b)); }), 0) || 1;
     const lift = (k) => (opt.stack ? (curves.length - 1 - k) * opt.stack * span : 0); // the first spectrum is on top
     const Y = curves.map((c, k) => c.y.map((v) => (v === null ? null : v + lift(k))));
+    const points = (k, i) => (curves[k].diff ? curves[k].y[i] < 0 : opt.down); // does this peak point down?
     let lo = Infinity, hi = -Infinity;
     for (const y of Y) for (const v of y) if (v !== null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     if (lo === hi) { lo -= 0.5; hi += 0.5; }
@@ -65,7 +66,7 @@ const Figure = (() => {
       const perPt = (y1 - y0) / plotH;
       curves.forEach((c, k) => c.peaks.forEach((i) => {
         const v = Y[k][i];
-        if (opt.down) { if (opt.yMin === null && v - need * perPt < y0) y0 = v - need * perPt; } else if (opt.yMax === null && v + need * perPt > y1) y1 = v + need * perPt;
+        if (points(k, i)) { if (opt.yMin === null && v - need * perPt < y0) y0 = v - need * perPt; } else if (opt.yMax === null && v + need * perPt > y1) y1 = v + need * perPt;
       }));
     }
     if (!(y1 > y0)) y1 = y0 + 1;
@@ -104,14 +105,14 @@ const Figure = (() => {
       }
     };
     const order = curves.map((_, k) => k).reverse(); // the first spectrum is drawn last, so it lies on top
-    for (const k of order) {
-      const c = curves[k], P = [];
+    const trace = (at, X, V, colour, w, dash) => { // at: the place in cover
+      const P = [];
       // At most four points per 0.1 pt: first, highest, lowest and last. That keeps every peak and makes the file small.
       let bin = null, group = [];
       const flush = () => { if (!group.length) return; const s = [...group].sort((a, b) => a[1] - b[1]); P.push(...group.filter((p, i) => i === 0 || i === group.length - 1 || p === s[0] || p === s[s.length - 1])); group = []; };
-      c.x.forEach((x, i) => {
-        if (Y[k][i] === null) { flush(); P.push(null); bin = null; return; }
-        const p = [toX(x), toY(Y[k][i])], b = Math.floor(p[0] * 10);
+      X.forEach((x, i) => {
+        if (V[i] === null) { flush(); P.push(null); bin = null; return; }
+        const p = [toX(x), toY(V[i])], b = Math.floor(p[0] * 10);
         if (b !== bin) { flush(); bin = b; }
         group.push(p);
       });
@@ -126,9 +127,17 @@ const Figure = (() => {
         if (!pen || pen[0] !== a[0] || pen[1] !== a[1]) d += `M${f(a[0])} ${f(a[1])}`;
         d += `L${f(b[0])} ${f(b[1])}`;
         pen = b;
-        mark(k, a[0], a[1], b[0], b[1]);
+        mark(at, a[0], a[1], b[0], b[1]);
       }
-      if (d) stroke(d, c.colour, c.width, c.dash);
+      if (d) stroke(d, colour, w, dash);
+    };
+    for (const k of order) if (curves[k].diff) trace(cover.push([]) - 1, [opt.from, opt.to], [lift(k), lift(k)], '#8a8a8a', 0.5, ''); // zero
+    for (const k of order) {
+      const c = curves[k];
+      trace(k, c.x, Y[k], c.colour, c.width, c.dash);
+      if (!c.line) continue;
+      trace(cover.push([]) - 1, c.x, c.line.map((v) => (v === null ? null : v + lift(k))), c.colour, 0.8, '2 2');
+      for (const q of c.marks ?? []) { const v = Calc.valueAt(c.x, c.line, q); if (v !== null && toY(v + lift(k)) >= top && toY(v + lift(k)) <= bottom) out.push(`<circle cx="${f(toX(q))}" cy="${f(toY(v + lift(k)))}" r="${f(size * 0.28)}" fill="#fff" stroke="${c.colour}" stroke-width="1"/>`); }
     }
 
     // ---------- names ----------
@@ -152,19 +161,19 @@ const Figure = (() => {
 
     // ---------- peak labels ----------
     // Each label looks for the nearest free place: off every line, off the other labels and their pointers.
-    const boxes = [], pointers = [], dir = opt.down ? 1 : -1;
+    const boxes = [], pointers = [];
     const overlap = (a, b, m = 0.8) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
     const crosses = ([xa, ya, xb, yb], box) => { for (let i = 0; i <= 12; i++) { const x = xa + (xb - xa) * i / 12, y = ya + (yb - ya) * i / 12; if (x > box[0] - 0.8 && x < box[2] + 0.8 && y > box[1] - 0.8 && y < box[3] + 0.8) return true; } return false; };
     const meet = ([a, b, c, d], [e, g, h, i]) => { const s = (x1, y1, x2, y2, x, y) => Math.sign((x2 - x1) * (y - y1) - (y2 - y1) * (x - x1)); return s(a, b, c, d, e, g) !== s(a, b, c, d, h, i) && s(e, g, h, i, a, b) !== s(e, g, h, i, c, d); };
     const free = (box) => cover.every((c) => { for (let q = Math.floor(box[0] - 0.8); q <= Math.floor(box[2] + 0.8); q++) if (c[q] && c[q][0] < box[3] + 0.8 && c[q][1] > box[1] - 0.8) return false; return true; });
-    const all = curves.flatMap((c, k) => c.peaks.map((i) => ({ k, i, x: toX(c.x[i]), y: toY(Y[k][i]), s: labelText(c.x[i]) }))).filter((p) => p.y >= top - 0.5 && p.y <= bottom + 0.5);
-    all.sort((a, b) => dir * (b.y - a.y)); // the highest peaks choose first
+    const all = curves.flatMap((c, k) => c.peaks.map((i) => ({ k, i, x: toX(c.x[i]), y: toY(Y[k][i]), s: labelText(c.x[i]), dir: points(k, i) ? 1 : -1 }))).filter((p) => p.y >= top - 0.5 && p.y <= bottom + 0.5);
+    all.sort((a, b) => b.dir * b.y - a.dir * a.y); // the highest peaks choose first
     const moves = [];
     for (let up = 0; up < plotH; up += 2) for (let side = 0; side <= size * 7; side += 1.5) moves.push([up + side * 1.6, up, side], ...(side ? [[up + side * 1.6, up, -side]] : []));
     moves.sort((a, b) => a[0] - b[0]);
     let unplaced = 0;
     for (const p of all) {
-      const w = opt.vertical ? small * 0.74 : width(p.s, small), h = opt.vertical ? width(p.s, small) : small * 0.74, gap = size * 0.45;
+      const { dir } = p, w = opt.vertical ? small * 0.74 : width(p.s, small), h = opt.vertical ? width(p.s, small) : small * 0.74, gap = size * 0.45;
       let place = null;
       for (const [, up, side] of moves) {
         const x = p.x + side, near = p.y + dir * (gap + up), box = [x - w / 2, dir < 0 ? near - h : near, x + w / 2, dir < 0 ? near : near + h];

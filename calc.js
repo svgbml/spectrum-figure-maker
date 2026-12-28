@@ -49,8 +49,20 @@ const Calc = {
     }
     return out;
   },
-  // Does everything for one spectrum. opt: { xUnit, yUnit, from, to, base, baseAt, norm, normAt }
-  // Returns { x, y, index, problems }: only the points inside from..to, x rising; index gives each point's place in the file.
+  // Straight lines through the spectrum at the chosen x values; level before the first and after the last one.
+  // null if one of the values lies outside the spectrum.
+  through(X, Y, x, points) {
+    const p = [...points].sort((a, b) => a - b), v = p.map((q) => Calc.valueAt(X, Y, q));
+    if (v.includes(null)) return null;
+    let k = 0;
+    return x.map((q) => {
+      while (k < p.length - 1 && q > p[k + 1]) k++;
+      return q <= p[0] ? v[0] : k === p.length - 1 ? v[k] : q >= p[p.length - 1] ? v[p.length - 1] : v[k] + (v[k + 1] - v[k]) * (q - p[k]) / (p[k + 1] - p[k]);
+    });
+  },
+  // Does everything for one spectrum. opt: { xUnit, yUnit, from, to, base, baseAt, basePoints, baseShow, norm, normAt }
+  // Returns { x, y, line, index, problems }: only the points inside from..to, x rising; index gives each point's place in the file.
+  // With baseShow the baseline is not taken off but returned as line, to be drawn.
   process(s, opt) {
     const problems = [], pts = [];
     for (let i = 0; i < s.x.length; i++) {
@@ -64,19 +76,39 @@ const Calc = {
     const x = part.map((p) => p[0]), index = part.map((p) => p[2]);
     let y = part.map((p) => p[1]);
     const values = y.filter((v) => v !== null);
-    if (values.length < 2) return { x: [], y: [], index: [], problems: ['outside'] };
+    if (values.length < 2) return { x: [], y: [], line: null, index: [], problems: ['outside'] };
     const each = (f) => { y = y.map((v, i) => (v === null ? null : f(v, i))); };
     const lowest = (v) => v.reduce((a, b) => Math.min(a, b)), highest = (v) => v.reduce((a, b) => Math.max(a, b));
+    let line = null;
+    if (opt.base === 'min') line = new Array(x.length).fill(down ? highest(values) : lowest(values));
+    if (opt.base === 'at') line = opt.baseAt === null ? null : Calc.through(X, Y, x, [opt.baseAt]);
+    if (opt.base === 'band') line = Calc.rubberband(x, y, down);
+    if (opt.base === 'points' && opt.basePoints.length) line = Calc.through(X, Y, x, opt.basePoints);
+    if (line && down && line.some((v) => v !== null && v <= 0)) line = null;
+    if (!line && opt.base !== 'none' && !(opt.base === 'points' && !opt.basePoints.length)) problems.push('base');
     // Absorbance and signals: subtract. Transmittance: divide, because a loss of light multiplies.
-    const level = (ref) => { if (down) each((v) => v / ref * full); else each((v) => v - ref); };
-    if (opt.base === 'min') { const ref = down ? highest(values) : lowest(values); if (down && ref <= 0) problems.push('base'); else level(ref); }
-    if (opt.base === 'at') { const ref = opt.baseAt === null ? null : Calc.valueAt(X, Y, opt.baseAt); if (ref === null || (down && ref <= 0)) problems.push('base'); else level(ref); }
-    if (opt.base === 'band') { const b = Calc.rubberband(x, y, down); if (down && b.some((v) => v !== null && v <= 0)) problems.push('base'); else each((v, i) => (down ? v / b[i] * full : v - b[i])); }
+    if (line && !opt.baseShow) { const b = line; each((v, i) => (down ? v / b[i] * full : v - b[i])); line = null; }
     if (opt.norm !== 'none' && !down) {
       const ref = opt.norm === 'max' ? highest(y.filter((v) => v !== null)) : opt.normAt === null ? null : Calc.valueAt(x, y, opt.normAt);
-      if (ref === null || ref <= 0) problems.push('norm'); else each((v) => v / ref);
+      if (ref === null || ref <= 0) problems.push('norm'); else { each((v) => v / ref); line = line && line.map((v) => (v === null ? null : v / ref)); }
     }
-    return { x, y, index, problems };
+    return { x, y, line, index, problems };
+  },
+  // a - k * b at the points of a, for two results of process. Where b has no point at the same x, the value lies on
+  // the straight line between its two neighbours. Only the part that both spectra cover.
+  difference(a, b, k) {
+    const x = [], y = [], index = [], problems = [...new Set([...a.problems, ...b.problems])], lo = b.x[0], hi = b.x[b.x.length - 1], eps = (hi - lo) * 1e-9;
+    let j = 0, between = false;
+    a.x.forEach((q, i) => {
+      if (!b.x.length || q < lo - eps || q > hi + eps) return;
+      while (j < b.x.length - 1 && b.x[j + 1] <= q + eps) j++;
+      const same = Math.abs(b.x[j] - q) <= eps, v = same ? b.y[j] : Calc.valueAt(b.x, b.y, q);
+      if (!same) between = true;
+      x.push(q); index.push(a.index[i]);
+      y.push(a.y[i] === null || v === null ? null : a.y[i] - k * v);
+    });
+    if (y.filter((v) => v !== null).length < 2) return { x: [], y: [], line: null, index: [], problems: ['outside'], between };
+    return { x, y, line: null, index, problems, between };
   },
 
   // ---------- peaks ----------
@@ -100,12 +132,15 @@ const Calc = {
   },
   // The peaks to label: automatic ones at or above `least` (part of the height of the spectrum), at most `most`,
   // without those the person removed, plus those the person added. added and removed hold places in the file.
-  choose(p, { down, auto, least, most, added, removed }) {
+  // both: a difference spectrum, with peaks above zero and dips below zero. Each must also stand that far from zero,
+  // or the valley between two bands would count as a dip.
+  choose(p, { down, both = false, auto, least, most, added, removed }) {
     const values = p.y.filter((v) => v !== null);
     if (!values.length) return [];
     const span = values.reduce((a, b) => Math.max(a, b)) - values.reduce((a, b) => Math.min(a, b));
     const near = (list, i) => list.some((q) => Math.abs(q - p.index[i]) <= 3);
-    const found = auto && span > 0 ? Calc.peaks(p.y, down).filter((q) => q.prominence >= least * span).sort((a, b) => b.prominence - a.prominence).slice(0, most).map((q) => q.i) : [];
+    const all = !auto || !(span > 0) ? [] : both ? [...Calc.peaks(p.y).filter((q) => p.y[q.i] >= least * span), ...Calc.peaks(p.y, true).filter((q) => -p.y[q.i] >= least * span)] : Calc.peaks(p.y, down);
+    const found = all.filter((q) => q.prominence >= least * span).sort((a, b) => b.prominence - a.prominence).slice(0, most).map((q) => q.i);
     const own = added.map((q) => p.index.indexOf(q)).filter((i) => i >= 0 && p.y[i] !== null);
     return [...own, ...found.filter((i) => !near(removed, i) && !near(added, i))].sort((a, b) => a - b);
   },
