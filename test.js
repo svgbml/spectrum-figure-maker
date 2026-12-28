@@ -90,6 +90,34 @@ test('baseline and scaling', () => {
   assert.deepEqual(T.y, [100, 50, 100]);
   assert.deepEqual(Calc.process(s, { ...plain, from: 301, to: 303 }).index, [1, 2, 3]);
 });
+test('baseline through chosen points, or only drawn', () => {
+  const s = curve([1, 2, 5, 4, 5]), at = (basePoints, more) => Calc.process(s, { ...plain, base: 'points', basePoints, ...more });
+  assert.deepEqual(at([303, 301]).y, [-1, 0, 2, 0, 1]); // line 2..4 between 301 and 303, level outside
+  assert.deepEqual(at([]), Calc.process(s, plain));
+  assert.deepEqual([at([301, 900]).problems, at([301, 900]).y], [['base'], s.y]);
+  const seen = at([301, 303], { baseShow: true, norm: 'max' });
+  assert.deepEqual([seen.y, seen.line], [[0.2, 0.4, 1, 0.8, 1], [0.4, 0.4, 0.6, 0.8, 0.8]]);
+  const T = Calc.process(curve([80, 45, 100], '%T'), { ...plain, yUnit: '%T', base: 'points', basePoints: [300, 302] });
+  assert.deepEqual(T.y, [100, 50, 100]);
+});
+test('difference spectrum: factor, points in between, gaps and the shared range', () => {
+  const p = (x, y) => Calc.process({ x, y, xUnit: 'nm', yUnit: 'A' }, plain);
+  const a = p([300, 301, 302, 303, 304], [1, 2, 3, 4, 5]), d = Calc.difference(a, p([301, 303, 305], [1, 3, 5]), 0.5);
+  assert.deepEqual([d.x, d.y, d.index, d.between], [[301, 302, 303, 304], [1.5, 2, 2.5, 3], [1, 2, 3, 4], true]);
+  const same = Calc.difference(a, a, 1);
+  assert.deepEqual([same.y, same.between], [[0, 0, 0, 0, 0], false]);
+  assert.deepEqual(Calc.difference(a, p([300, 301, 302, 303, 304], [1, null, 1, 1, 1]), 1).y, [0, null, 2, 3, 4]);
+  assert.deepEqual(Calc.difference(a, p([400, 401], [1, 1]), 1).problems, ['outside']);
+  // Peaks above zero and dips below zero both get a label, drawn on their own side.
+  const y = Array.from({ length: 200 }, (_, i) => Math.exp(-((i - 60) ** 2) / 50) - Math.exp(-((i - 140) ** 2) / 50)), w = Calc.process(curve(y), plain);
+  const peaks = Calc.choose(w, { down: false, both: true, auto: true, least: 0.1, most: 9, added: [], removed: [] });
+  assert.deepEqual(peaks, [60, 140]);
+  const valley = Calc.process(curve(y.map((v) => Math.abs(v) - 0.01)), plain);
+  assert.deepEqual(Calc.choose(valley, { down: false, both: true, auto: true, least: 0.1, most: 9, added: [], removed: [] }), [60, 140]);
+  const f = Figure.draw([{ ...w, diff: true, name: 'd', colour: '#123456', width: 1, dash: '', peaks }], { w: 160, h: 95, font: 9, from: 300, to: 499, yMin: null, yMax: null, reverse: false, down: false, stack: 0, showY: true, names: 'none', vertical: false, decimals: 0, grid: false, box: false, comma: true, xLabel: 'x', yLabel: 'y' });
+  const box = (i) => f.hits.find((h) => h.i === i).box;
+  assert.ok(box(60)[3] < f.toY(1) && box(140)[1] > f.toY(-1) && f.svg.includes('#8a8a8a'));
+});
 test('peaks: prominence, flat tops, dips, and labels set by hand', () => {
   const y = [0, 1, 0.5, 3, 3, 3, 1, 2, 0];
   assert.deepEqual(Calc.peaks(y), [{ i: 1, prominence: 0.5 }, { i: 4, prominence: 3 }, { i: 7, prominence: 1 }]);
